@@ -34,6 +34,11 @@ calls are read-only pulls from your own Google account.
   signature), with a provisioned Grafana alert rule.
 - **Personal vital bands** — your own normal range drawn behind resting HR and HRV,
   instead of population cutoffs.
+- **7-day trend lines** — every daily metric under History & Algorithms (Recovery,
+  Strain, resting HR, HRV, SpO₂, respiration, skin temp, body clock) draws a bold
+  moving-average line over the dimmed daily values, so one bad night reads as noise
+  rather than a change of direction. The window is the `7` in each panel's
+  `MOVING_AVERAGE(...)` query.
 - **Sleep debt** — a rolling 14-night ledger of slept-vs-need.
 - **Fitness Age & Body Age** — a Nes-2011 fitness comparison and a mortality-hazard
   "Body Age" (the WHOOP-Age method), each with a per-factor "why" breakdown.
