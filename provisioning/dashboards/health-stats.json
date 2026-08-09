@@ -3164,7 +3164,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "WHOOP-style recovery (0-100) from HRV vs your baseline (60%), resting HR (20%), sleep (15%), respiration (5%). Cold-starts until 4 baseline nights.",
+   "description": "WHOOP-style recovery (0-100) from HRV vs your baseline (60%), resting HR (20%), sleep (15%), respiration (5%). Cold-starts until 4 baseline nights. 7-day moving-average trend line overlaid on the daily values.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -3206,7 +3206,81 @@
      },
      "unit": ""
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day trend"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "fixedColor": "text",
+         "mode": "fixed"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "line"
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 3
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "smooth"
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "solid"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.gradientMode",
+        "value": "none"
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "never"
+       },
+       {
+        "id": "custom.spanNulls",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Recovery trend"
+      },
+      "properties": [
+       {
+        "id": "custom.fillOpacity",
+        "value": 12
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "always"
+       },
+       {
+        "id": "custom.pointSize",
+        "value": 4
+       }
+      ]
+     }
+    ]
    },
    "gridPos": {
     "h": 8,
@@ -3273,6 +3347,18 @@
       ]
      ],
      "tags": []
+    },
+    {
+     "alias": "7-day trend",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "hide": false,
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"Recovery\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "rawQuery": true,
+     "refId": "T",
+     "resultFormat": "time_series"
     }
    ],
    "title": "Recovery trend",
@@ -3283,7 +3369,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Day strain (0-21) from intraday heart rate (Edwards TRIMP). 0 on low-activity days; climbs with time spent at elevated HR.",
+   "description": "Day strain (0-21) from intraday heart rate (Edwards TRIMP). 0 on low-activity days; climbs with time spent at elevated HR. 7-day moving-average trend line overlaid on the daily values.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -3329,7 +3415,81 @@
      },
      "unit": ""
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day trend"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "fixedColor": "text",
+         "mode": "fixed"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "line"
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 3
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "smooth"
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "solid"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.gradientMode",
+        "value": "none"
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "never"
+       },
+       {
+        "id": "custom.spanNulls",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Strain trend"
+      },
+      "properties": [
+       {
+        "id": "custom.fillOpacity",
+        "value": 12
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "always"
+       },
+       {
+        "id": "custom.pointSize",
+        "value": 4
+       }
+      ]
+     }
+    ]
    },
    "gridPos": {
     "h": 8,
@@ -3396,6 +3556,18 @@
       ]
      ],
      "tags": []
+    },
+    {
+     "alias": "7-day trend",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "hide": false,
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"Strain\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "rawQuery": true,
+     "refId": "T",
+     "resultFormat": "time_series"
     }
    ],
    "title": "Strain trend",
@@ -3877,7 +4049,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Resting HR",
+   "description": "Resting HR 7-day moving-average trend line overlaid on the daily values.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -3955,6 +4127,22 @@
          "fixedColor": "semi-dark-yellow",
          "mode": "fixed"
         }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 12
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "always"
+       },
+       {
+        "id": "custom.pointSize",
+        "value": 4
        }
       ]
      },
@@ -4036,6 +4224,55 @@
          "tooltip": false,
          "viz": false
         }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day trend"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "fixedColor": "text",
+         "mode": "fixed"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "line"
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 3
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "smooth"
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "solid"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.gradientMode",
+        "value": "none"
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "never"
+       },
+       {
+        "id": "custom.spanNulls",
+        "value": true
        }
       ]
      }
@@ -4204,6 +4441,18 @@
        "value": "resting_hr"
       }
      ]
+    },
+    {
+     "alias": "7-day trend",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "hide": false,
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"RestingHR\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "rawQuery": true,
+     "refId": "T",
+     "resultFormat": "time_series"
     }
    ],
    "title": "Resting HR",
@@ -4214,7 +4463,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Resting HR",
+   "description": "Resting HR 7-day moving-average trend line overlaid on the daily values.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -4404,6 +4653,79 @@
         }
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day trend"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "fixedColor": "text",
+         "mode": "fixed"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "line"
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 3
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "smooth"
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "solid"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.gradientMode",
+        "value": "none"
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "never"
+       },
+       {
+        "id": "custom.spanNulls",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "DailyRmssd"
+      },
+      "properties": [
+       {
+        "id": "custom.fillOpacity",
+        "value": 12
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "always"
+       },
+       {
+        "id": "custom.pointSize",
+        "value": 4
+       }
+      ]
      }
     ]
    },
@@ -4570,6 +4892,18 @@
        "value": "hrv"
       }
      ]
+    },
+    {
+     "alias": "7-day trend",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "hide": false,
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"dailyRmssd\"), 7) FROM \"HRV\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "rawQuery": true,
+     "refId": "T",
+     "resultFormat": "time_series"
     }
    ],
    "title": "HRV",
@@ -4675,7 +5009,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Resting HR",
+   "description": "Resting HR 7-day moving-average trend line overlaid on the daily values.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -4798,6 +5132,71 @@
          "fixedColor": "light-blue",
          "mode": "fixed"
         }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 12
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "always"
+       },
+       {
+        "id": "custom.pointSize",
+        "value": 4
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day trend"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "fixedColor": "text",
+         "mode": "fixed"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "line"
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 3
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "smooth"
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "solid"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.gradientMode",
+        "value": "none"
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "never"
+       },
+       {
+        "id": "custom.spanNulls",
+        "value": true
        }
       ]
      }
@@ -4872,6 +5271,18 @@
       ]
      ],
      "tags": []
+    },
+    {
+     "alias": "7-day trend",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "hide": false,
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"avg\"), 7) FROM \"SPO2\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "rawQuery": true,
+     "refId": "T",
+     "resultFormat": "time_series"
     }
    ],
    "title": "SpO\u2082 nightly avg",
@@ -4882,7 +5293,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Resting HR",
+   "description": "Resting HR 7-day moving-average trend line overlaid on the daily values.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -4977,6 +5388,79 @@
         }
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day trend"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "fixedColor": "text",
+         "mode": "fixed"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "line"
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 3
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "smooth"
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "solid"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.gradientMode",
+        "value": "none"
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "never"
+       },
+       {
+        "id": "custom.spanNulls",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Breathing Rate"
+      },
+      "properties": [
+       {
+        "id": "custom.fillOpacity",
+        "value": 12
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "always"
+       },
+       {
+        "id": "custom.pointSize",
+        "value": 4
+       }
+      ]
      }
     ]
    },
@@ -5049,6 +5533,18 @@
       ]
      ],
      "tags": []
+    },
+    {
+     "alias": "7-day trend",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "hide": false,
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"BreathingRate\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "rawQuery": true,
+     "refId": "T",
+     "resultFormat": "time_series"
     }
    ],
    "title": "Breathing Rate",
@@ -5059,7 +5555,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Nightly deviation vs your 30-day baseline. One of the four illness-watch signals \u2014 sustained rises pair with RHR\u2191/HRV\u2193.",
+   "description": "Nightly deviation vs your 30-day baseline. One of the four illness-watch signals \u2014 sustained rises pair with RHR\u2191/HRV\u2193. 7-day moving-average trend line overlaid on the daily values.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -5089,7 +5585,57 @@
      },
      "unit": "celsius"
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day trend"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "fixedColor": "text",
+         "mode": "fixed"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "line"
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 3
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "smooth"
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "solid"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.gradientMode",
+        "value": "none"
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "never"
+       },
+       {
+        "id": "custom.spanNulls",
+        "value": true
+       }
+      ]
+     }
+    ]
    },
    "gridPos": {
     "h": 8,
@@ -5144,6 +5690,18 @@
       ]
      ],
      "tags": []
+    },
+    {
+     "alias": "7-day trend",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "hide": false,
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"RelativeValue\"), 7) FROM \"Skin Temperature Variation\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "rawQuery": true,
+     "refId": "T",
+     "resultFormat": "time_series"
     }
    ],
    "title": "Skin temp deviation",
@@ -5154,7 +5712,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "CircadianEngine: cosinor fit over your rest\u2013activity rhythm. Positive = body clock runs later than your sleep schedule implies (night-owl lean). Within \u00b120 min = aligned. Silent until 7 days of intraday activity exist. Jet-lag planner: `docker exec compute-metrics python compute_metrics.py --plan-shift +6`.",
+   "description": "CircadianEngine: cosinor fit over your rest\u2013activity rhythm. Positive = body clock runs later than your sleep schedule implies (night-owl lean). Within \u00b120 min = aligned. Silent until 7 days of intraday activity exist. Jet-lag planner: `docker exec compute-metrics python compute_metrics.py --plan-shift +6`. 7-day moving-average trend line overlaid on the daily values.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -5193,7 +5751,81 @@
      },
      "unit": "m"
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "7-day trend"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "fixedColor": "text",
+         "mode": "fixed"
+        }
+       },
+       {
+        "id": "custom.drawStyle",
+        "value": "line"
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 3
+       },
+       {
+        "id": "custom.lineInterpolation",
+        "value": "smooth"
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "solid"
+        }
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 0
+       },
+       {
+        "id": "custom.gradientMode",
+        "value": "none"
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "never"
+       },
+       {
+        "id": "custom.spanNulls",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "offset vs schedule"
+      },
+      "properties": [
+       {
+        "id": "custom.fillOpacity",
+        "value": 12
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.showPoints",
+        "value": "always"
+       },
+       {
+        "id": "custom.pointSize",
+        "value": 4
+       }
+      ]
+     }
+    ]
    },
    "gridPos": {
     "h": 8,
@@ -5248,6 +5880,18 @@
       ]
      ],
      "tags": []
+    },
+    {
+     "alias": "7-day trend",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "hide": false,
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"offset_min\"), 7) FROM \"Circadian\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "rawQuery": true,
+     "refId": "T",
+     "resultFormat": "time_series"
     }
    ],
    "title": "Body clock vs schedule",
