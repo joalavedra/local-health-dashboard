@@ -1,0 +1,25 @@
+name: Metrics verification
+on:
+  push:
+  pull_request:
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    services:
+      influxdb:
+        image: influxdb:1.11
+        ports:
+          - 8086:8086
+        options: >-
+          --health-cmd "influx -execute 'SHOW DATABASES'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python -m unittest discover -s tests -v
+        env:
+          HEALTH_TEST_INFLUX_URL: http://localhost:8086

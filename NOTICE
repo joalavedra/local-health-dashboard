@@ -1,0 +1,17 @@
+Local Health Dashboard includes adapted health-score algorithms attributed to NOOP.
+
+Required Notice: Copyright 2026 NoopApp
+License: PolyForm Noncommercial 1.0.0
+License text: licenses/NOOP-PolyForm-Noncommercial-1.0.0.txt
+License URL: https://polyformproject.org/licenses/noncommercial/1.0.0
+Original source URL: https://github.com/NoopApp/noop (unavailable)
+Recovered source mirror: https://github.com/ParthJadhav/noop
+Inspected mirror revision: 63f3ed06cc2ff1c3d1e2d0e6828bcfe7387ae521
+Relevant source: Packages/StrandAnalytics/Sources/StrandAnalytics
+
+The exact NOOP revision used for the original Python port is not recorded.
+The inspected mirror is a reference for comparison, not a claim that this port
+is identical to that revision. See docs/metrics.md for local adaptations.
+
+The Fitbit fetcher and stack layout descend from arpanghosh8453/fitbit-grafana.
+Their existing copyright and license terms are preserved in LICENSE.
