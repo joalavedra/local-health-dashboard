@@ -58,3 +58,10 @@ class DashboardContractTests(unittest.TestCase):
                 for y in range(grid['y'], grid['y'] + grid['h']):
                     self.assertNotIn((x, y), occupied, panel['title'])
                     occupied.add((x, y))
+
+    def test_default_view_stays_focused_and_details_are_collapsed(self):
+        visible = [p for p in self.dashboard['panels'] if p['type'] != 'row']
+        self.assertLessEqual(len(visible), 10)
+        self.assertTrue({251, 252, 253, 255, 256}.issubset({p['id'] for p in visible}))
+        self.assertTrue(all(p['collapsed'] for p in self.dashboard['panels']
+                            if p['type']=='row' and p['panels']))

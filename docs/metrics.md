@@ -1,6 +1,6 @@
 # Metric definitions and limits
 
-The daily view separates recorded measurements, personal comparisons, and experimental estimates. These scores are local adaptations. They do not reproduce the proprietary WHOOP algorithms.
+The default dashboard shows ten panels for the daily read, overnight physiology, and workout patterns. Coverage, sleep detail, personal associations, history, and experiments are in collapsed sections. Stored health history is retained. These scores are local adaptations. They do not reproduce the proprietary WHOOP algorithms.
 
 ## Recovery
 
@@ -29,7 +29,7 @@ A score requires at least 60 recorded minutes and the day's resting HR. That min
 
 ## Sleep and sleep balance
 
-Main sleep belongs to the local day when the session ends. The end is reconstructed from its recorded start and `minutesInBed`, including historical records. Elapsed-time arithmetic handles daylight-saving changes. If multiple sessions are marked as main sleep on a wake date, the longest valid session is used. Naps are excluded.
+Main sleep belongs to the local day when the session ends. New Google sessions retain their explicit end time. Older records use the recorded start plus `minutesInBed`. Google's main-sleep flag takes priority over the longest-session fallback. Elapsed-time arithmetic handles daylight-saving changes. If multiple sessions are marked as main sleep on a wake date, the longest valid session is used. Naps are excluded.
 
 Recovery uses duration relative to your configured need. Four hours asleep in four hours in bed gives 50% sleep performance against an eight-hour target, regardless of efficiency.
 
@@ -81,6 +81,30 @@ docker compose exec compute-metrics python compute_metrics.py --hr-days 100
 ```
 
 This only uses records already in InfluxDB. If fewer eligible records exist, the table shows **Building history** with the current paired-day and week counts.
+
+## Overnight HRV and breathing
+
+Google's `heart-rate-variability` endpoint supplies timestamped RMSSD samples. `respiratory-rate-sleep-summary` supplies whole-sleep and optional stage summaries. Both use the existing read-only health scopes. These endpoints are separate from the daily HRV and breathing records used for recovery.
+
+Samples are matched to the actual main-sleep interval, indexed by local wake date. The daily summary records the sample count, median RMSSD, interquartile range, and sampled five-minute slots. Slot occupancy describes sampling density, not sensor uptime or clinical confidence. The half-night change needs six samples and at least half the expected slots in each half. Missing intervals contribute no measurements. The plot breaks after gaps of ten minutes.
+
+A breathing summary must have its timestamp within the main-sleep interval, including the end. Multiple matching summaries are ambiguous and withheld. Stage means, standard deviation, and provider signal-to-noise remain separate values. No quality cutoff is invented. Stage means do not describe a continuous breathing trace.
+
+`HRV Samples` retains optional SDNN, LF power, and HF power separately from RMSSD. No LF/HF stress interpretation is calculated. `Sleep Breathing` retains stage means and available quality metadata. Optional raw fields use `-999` to clear values when a provider correction removes a field. Consumers must exclude that sentinel.
+
+`OvernightSummary` stores 31 calendar days of summaries per recomputation. Most missing values use `-1`; signal-to-noise uses `-999`, because negative signal-to-noise is allowed. `OvernightRead` and `OvernightTrace` describe the main sleep ending today. Missing data today never substitutes yesterday's trace. The trace is a replaceable snapshot; raw samples and daily summaries retain history.
+
+## Workout recovery patterns
+
+Google exercise history is fetched for every date in startup, backfill, and scheduled windows. `Workouts` stores stable IDs, canonical sport, start and end times, elapsed and active duration in seconds, and available summary fields. Provider distance in millimeters is converted to meters. `ExerciseSync` records completed calendar-date fetches, including empty dates. Today remains incomplete until a later fetch. Failed or invalid imports do not establish an empty day. A new successful fetch replaces the workout set for that date, so deleted provider workouts cannot continue to influence patterns.
+
+The comparison follows NOOP's activity recovery windows, with independent HRV and resting-HR outcomes instead of a composite recovery score. It uses 90 calendar days. Each outcome is adjusted by its own prior 14-day median, with at least seven prior readings. The displayed difference is the median adjusted outcome after that sport minus the median adjusted outcome on comparison days.
+
+A comparison day has no logged workouts on that date or the previous three dates. Each of those dates needs completed exercise sync and at least 16 recorded HR hours. This describes days without logged workouts, not proof of rest. Follow-up dates are D+1, D+2, and D+3 after the workout's local end date. Another workout censors the follow-up from that date. A workout in the previous three dates also excludes the session. Multiple sports on one date are excluded, and repeated sessions of one sport count as one workout day.
+
+Each sport, vital, and follow-up needs five eligible workout days across three ISO weeks, plus seven comparison days across three ISO weeks. Counts remain visible when an estimate is withheld. The thresholds are conservative display rules, not validated statistical confidence. Each follow-up has its own cohort; the table does not infer a time to recovery. The default table shows D+1. D+2 and D+3 are available in the collapsed workout follow-up section. Sleep, illness, training intensity, and other habits may explain the observed differences. A positive HRV difference and a positive resting-HR difference have different interpretations.
+
+`WorkoutPattern` stores counts, descriptive differences, and withholding reasons. Missing estimates use `-999` and display **Not estimated**. Removed sports receive explicit withheld snapshots. These patterns do not change the existing recovery score.
 
 ## Vital watch
 
@@ -138,6 +162,7 @@ The current Python implementation is an adaptation, not a matching implementatio
 | Strain | 0–100 output; duration inferred from the first two samples; dense and sparse sample gates. | 0–21 output; bounded interval integration and a 60-minute recorded-time gate. |
 | Sleep balance | Last 14 usable observations. | Last 14 calendar days, with missing nights excluded. |
 | Personal patterns | Pearson/OLS with approximate p-values and flexible lag comparisons. | Four fixed comparisons, recent-baseline adjustment, coverage and variation gates, and approximate weekly-bootstrap ranges. |
+| Workout patterns | Per-sport composite recovery versus untouched days and averaged recovery trajectory. | Baseline-adjusted HRV and resting HR, sync and wear-coverage gates, censored follow-up, and descriptive differences with counts. No recovery-time estimate. |
 | Vital watch | Journal-based confounder suppression and a caller-supplied trusted-baseline flag. | No journal; each eligible signal needs its own established baseline. Unknown is explicit. |
 
 These choices are documented local behavior. Tests verify that behavior; they do not establish clinical validity or equivalence to NOOP.
