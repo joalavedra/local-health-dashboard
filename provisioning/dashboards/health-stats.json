@@ -46,7 +46,7 @@
    },
    "id": 219,
    "panels": [],
-   "title": "Control Center",
+   "title": "Daily overview",
    "type": "row"
   },
   {
@@ -70,23 +70,26 @@
     "overrides": []
    },
    "gridPos": {
-    "h": 4,
-    "w": 24,
     "x": 0,
-    "y": 1
+    "y": 1,
+    "w": 24,
+    "h": 5
    },
    "id": 223,
    "options": {
     "colorMode": "none",
     "graphMode": "none",
-    "justifyMode": "center",
+    "justifyMode": "left",
     "reduceOptions": {
      "calcs": [
       "lastNotNull"
      ],
      "fields": "/^last$/"
     },
-    "textMode": "value"
+    "textMode": "value",
+    "text": {
+     "valueSize": 16
+    }
    },
    "targets": [
     {
@@ -94,13 +97,14 @@
       "type": "influxdb",
       "uid": "health-stats-influx"
      },
-     "query": "SELECT last(\"text\") FROM \"Insight\"",
-     "rawQuery": true,
      "refId": "A",
-     "resultFormat": "table"
+     "rawQuery": true,
+     "resultFormat": "table",
+     "alias": "Latest read",
+     "query": "SELECT last(\"text\") FROM \"Insight\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
     }
    ],
-   "title": "Today's read",
+   "title": "Your latest read \u00b7 check coverage below",
    "type": "stat"
   },
   {
@@ -108,13 +112,23 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "WHOOP-style recovery (0-100) from HRV vs your baseline (60%), resting HR (20%), sleep (15%), respiration (5%). Cold-starts until 4 baseline nights.",
+   "description": "Local adaptation of NOOP, not the proprietary WHOOP score. HRV 60%, resting HR 20%, sleep duration/your target 15%, respiration 5%. Available inputs are renormalized. Needs today\u2019s HRV and 4 prior nights within 30 calendar days. See coverage below.",
    "fieldConfig": {
     "defaults": {
      "color": {
       "mode": "thresholds"
      },
-     "mappings": [],
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Awaiting HRV baseline",
+         "color": "text"
+        }
+       }
+      }
+     ],
      "max": 100,
      "min": 0,
      "thresholds": {
@@ -134,15 +148,17 @@
        }
       ]
      },
-     "unit": ""
+     "unit": "",
+     "noValue": "No recent data",
+     "decimals": 0
     },
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
     "x": 0,
-    "y": 5
+    "y": 6,
+    "w": 6,
+    "h": 6
    },
    "id": 201,
    "options": {
@@ -159,62 +175,44 @@
    "pluginVersion": "11.6.0",
    "targets": [
     {
-     "alias": "Recovery",
      "datasource": {
       "type": "influxdb",
       "uid": "health-stats-influx"
      },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "Recovery",
-     "orderByTime": "ASC",
-     "policy": "default",
      "refId": "A",
+     "rawQuery": true,
      "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "value"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "last"
-       }
-      ]
-     ],
-     "tags": []
+     "alias": "Recovery",
+     "query": "SELECT last(\"recovery\") FROM \"DailyStatus\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
     }
    ],
    "title": "Recovery",
-   "type": "gauge"
+   "type": "gauge",
+   "timeFrom": "36h",
+   "hideTimeOverride": true
   },
   {
    "datasource": {
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Day strain (0-21) from intraday heart rate (Edwards TRIMP). 0 on low-activity days; climbs with time spent at elevated HR.",
+   "description": "Recorded HR-reserve TRIMP on a 0\u201321 logarithmic scale. Gaps are excluded, timestamps deduplicated. Requires 60 recorded minutes and the day\u2019s resting HR. Partial recordings understate total daily effort. MAX_HEART_RATE is configurable; default 208 \u2212 0.7 \u00d7 age.",
    "fieldConfig": {
     "defaults": {
      "color": {
       "mode": "thresholds"
      },
-     "mappings": [],
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Insufficient HR or resting HR",
+         "color": "text"
+        }
+       }
+      }
+     ],
      "max": 21,
      "min": 0,
      "thresholds": {
@@ -238,15 +236,17 @@
        }
       ]
      },
-     "unit": ""
+     "unit": "",
+     "noValue": "No recent data",
+     "decimals": 1
     },
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 4,
-    "y": 5
+    "x": 6,
+    "y": 6,
+    "w": 6,
+    "h": 6
    },
    "id": 203,
    "options": {
@@ -263,56 +263,123 @@
    "pluginVersion": "11.6.0",
    "targets": [
     {
-     "alias": "Strain",
      "datasource": {
       "type": "influxdb",
       "uid": "health-stats-influx"
      },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "Strain",
-     "orderByTime": "ASC",
-     "policy": "default",
      "refId": "A",
+     "rawQuery": true,
      "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "value"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "last"
-       }
-      ]
-     ],
-     "tags": []
+     "alias": "Recorded strain",
+     "query": "SELECT last(\"strain\") FROM \"DailyStatus\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
     }
    ],
-   "title": "Strain",
-   "type": "gauge"
+   "title": "Recorded strain",
+   "type": "gauge",
+   "timeFrom": "36h",
+   "hideTimeOverride": true
   },
   {
    "datasource": {
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "NOOP IllnessSignalEngine: >=2 of RHR up / HRV down / respiration up / skin temp up vs your own baseline. Not a diagnosis. No journal here, so alcohol/travel nights can false-raise.",
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     },
+     "decimals": 1,
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Sleep not recorded",
+         "color": "text"
+        }
+       }
+      }
+     ],
+     "max": 12,
+     "min": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red"
+       },
+       {
+        "color": "yellow",
+        "value": 6
+       },
+       {
+        "color": "green",
+        "value": 7
+       }
+      ]
+     },
+     "unit": "h",
+     "noValue": "No recent data"
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 6,
+    "w": 6,
+    "h": 6
+   },
+   "id": 50,
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "pluginVersion": "11.6.0",
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "alias": "Time asleep",
+     "query": "SELECT last(\"sleep_hours\") FROM \"DailyStatus\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "B",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "alias": "Personal target",
+     "query": "SELECT last(\"sleep_target\") FROM \"DailyStatus\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
+    }
+   ],
+   "title": "Main sleep \u00b7 wake date",
+   "transparent": true,
+   "type": "stat",
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "description": "Main sleep assigned to its local wake date. Recovery uses time asleep / SLEEP_NEED_HOURS, not sleep efficiency. Missing sleep is unknown."
+  },
+  {
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "At least two recent signals must each have 14 prior baseline nights. No baseline = Learning, not Quiet. Quiet means no corroborated anomaly in available signals. Alcohol, travel, training, and illness can produce similar changes.",
    "fieldConfig": {
     "defaults": {
      "mappings": [
@@ -329,6 +396,10 @@
         "2": {
          "color": "red",
          "text": "Raised"
+        },
+        "-1": {
+         "text": "Learning / missing data",
+         "color": "text"
         }
        },
        "type": "value"
@@ -347,14 +418,14 @@
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 8,
-    "y": 5
+    "x": 18,
+    "y": 6,
+    "w": 6,
+    "h": 6
    },
    "id": 206,
    "options": {
-    "colorMode": "background",
+    "colorMode": "value",
     "graphMode": "none",
     "reduceOptions": {
      "calcs": [
@@ -403,189 +474,203 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
-   "title": "Illness Heads-Up",
-   "type": "stat"
+   "title": "Vital watch",
+   "type": "stat",
+   "timeFrom": "36h",
+   "hideTimeOverride": true
   },
   {
+   "id": 230,
+   "title": "Recovery evidence",
+   "type": "stat",
    "datasource": {
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Nes 2011 HUNT model over your 7-day resting HR + activity index \u2014 a fitness comparison vs an average peer of your age, not a biological age. \u00b15y band. Set USER_AGE / USER_SEX in .env.",
-   "fieldConfig": {
-    "defaults": {
-     "decimals": 1,
-     "mappings": [],
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "blue"
-       }
-      ]
-     },
-     "unit": "none"
-    },
-    "overrides": []
-   },
-   "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 12,
-    "y": 5
-   },
-   "id": 209,
-   "options": {
-    "colorMode": "value",
-    "graphMode": "area",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    },
-    "textMode": "auto"
-   },
+   "description": "Valid prior HRV nights in the last 30 calendar days. 4 allows an initial estimate; a longer baseline supports a more stable comparison.",
    "targets": [
     {
-     "alias": "Fitness age",
      "datasource": {
       "type": "influxdb",
       "uid": "health-stats-influx"
      },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "FitnessAge",
-     "orderByTime": "ASC",
-     "policy": "default",
      "refId": "A",
+     "rawQuery": true,
      "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "value"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "distinct"
-       }
-      ]
-     ],
-     "tags": []
+     "alias": "Prior HRV nights \u00b7 needs 4",
+     "query": "SELECT last(\"hrv_nights\") FROM \"MetricQuality\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "B",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "alias": "Recovery inputs used \u00b7 out of 4",
+     "query": "SELECT last(\"recovery_inputs\") FROM \"MetricQuality\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
     }
    ],
-   "title": "Fitness Age",
-   "type": "stat"
-  },
-  {
-   "datasource": {
-    "type": "influxdb",
-    "uid": "health-stats-influx"
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
    },
-   "description": "Evening estimate of tomorrow-morning Recovery: 14-night baseline \u00b1 strain debt, sleep adequacy, and mean reversion. An estimate, not a measurement.",
    "fieldConfig": {
     "defaults": {
+     "min": 0,
+     "max": 30,
      "decimals": 0,
-     "mappings": [],
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "red"
-       },
-       {
-        "color": "yellow",
-        "value": 34
-       },
-       {
-        "color": "green",
-        "value": 67
-       }
-      ]
-     },
-     "unit": "none"
+     "unit": "none",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
     },
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 16,
-    "y": 5
+    "x": 0,
+    "y": 12,
+    "w": 6,
+    "h": 4
+   }
+  },
+  {
+   "id": 231,
+   "title": "Heart rate recorded",
+   "type": "stat",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
    },
-   "id": 210,
-   "options": {
-    "colorMode": "value",
-    "graphMode": "area",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    },
-    "textMode": "auto"
-   },
+   "description": "Estimated recorded time. Gaps do not count as exercise or rest. Daily strain is incomplete when coverage is low.",
    "targets": [
     {
-     "alias": "forecast",
      "datasource": {
       "type": "influxdb",
       "uid": "health-stats-influx"
      },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "RecoveryForecast",
-     "orderByTime": "ASC",
-     "policy": "default",
      "refId": "A",
+     "rawQuery": true,
      "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "value"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "distinct"
-       }
-      ]
-     ],
-     "tags": []
+     "alias": "Heart rate recorded \u00b7 minutes",
+     "query": "SELECT last(\"hr_minutes\") FROM \"MetricQuality\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
     }
    ],
-   "title": "Tomorrow's Recovery (forecast)",
-   "type": "stat"
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "min": 0,
+     "max": 1440,
+     "decimals": 0,
+     "unit": "m",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 12,
+    "w": 6,
+    "h": 4
+   }
+  },
+  {
+   "id": 232,
+   "title": "Sleep nights recorded \u00b7 out of 14",
+   "type": "stat",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "Nights with valid main sleep in the last 14 calendar days. Missing nights are unknown, not zero sleep.",
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "alias": "Sleep nights recorded \u00b7 out of 14",
+     "query": "SELECT last(\"sleep_nights\") FROM \"MetricQuality\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
+    }
+   ],
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "min": 0,
+     "max": 14,
+     "decimals": 0,
+     "unit": "none",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
+    },
+    "overrides": []
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 12,
+    "w": 6,
+    "h": 4
+   }
   },
   {
    "datasource": {
@@ -624,10 +709,10 @@
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 20,
-    "y": 5
+    "x": 18,
+    "y": 12,
+    "w": 6,
+    "h": 4
    },
    "hideTimeOverride": true,
    "id": 65,
@@ -675,227 +760,19 @@
        }
       ]
      ],
-     "tags": []
-    }
-   ],
-   "title": "Last Sync",
-   "transparent": true,
-   "type": "stat"
-  },
-  {
-   "datasource": {
-    "type": "influxdb",
-    "uid": "health-stats-influx"
-   },
-   "fieldConfig": {
-    "defaults": {
-     "color": {
-      "mode": "thresholds"
-     },
-     "decimals": 1,
-     "displayName": "of sleep",
-     "mappings": [],
-     "max": 12,
-     "min": 0,
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "red"
-       },
-       {
-        "color": "yellow",
-        "value": 6
-       },
-       {
-        "color": "green",
-        "value": 7
-       }
-      ]
-     },
-     "unit": "h"
-    },
-    "overrides": []
-   },
-   "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 0,
-    "y": 12
-   },
-   "id": 50,
-   "options": {
-    "minVizHeight": 75,
-    "minVizWidth": 75,
-    "orientation": "auto",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "fields": "",
-     "values": false
-    },
-    "showThresholdLabels": false,
-    "showThresholdMarkers": true,
-    "sizing": "auto"
-   },
-   "pluginVersion": "11.6.0",
-   "targets": [
-    {
-     "alias": "Slept",
-     "datasource": {
-      "type": "influxdb",
-      "uid": "health-stats-influx"
-     },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "Sleep Summary",
-     "orderByTime": "ASC",
-     "policy": "default",
-     "refId": "A",
-     "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "minutesAsleep"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "mean"
-       },
-       {
-        "params": [
-         " / 60"
-        ],
-        "type": "math"
-       }
-      ]
-     ],
      "tags": [
       {
-       "key": "isMainSleep",
-       "operator": "=",
-       "value": "True"
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
       }
-     ]
+     ],
+     "tz": "$TimeZone"
     }
    ],
-   "title": "Last night's sleep",
+   "title": "Latest recorded heart rate",
    "transparent": true,
-   "type": "gauge"
-  },
-  {
-   "datasource": {
-    "type": "influxdb",
-    "uid": "health-stats-influx"
-   },
-   "description": "Rolling ledger of (slept \u2212 8h need). Surplus nights offset deficit ones.",
-   "fieldConfig": {
-    "defaults": {
-     "decimals": 1,
-     "mappings": [],
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "red"
-       },
-       {
-        "color": "yellow",
-        "value": -3
-       },
-       {
-        "color": "green",
-        "value": -0.5
-       }
-      ]
-     },
-     "unit": "h"
-    },
-    "overrides": []
-   },
-   "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 4,
-    "y": 12
-   },
-   "id": 211,
-   "options": {
-    "colorMode": "value",
-    "graphMode": "area",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    },
-    "textMode": "auto"
-   },
-   "targets": [
-    {
-     "alias": "balance",
-     "datasource": {
-      "type": "influxdb",
-      "uid": "health-stats-influx"
-     },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "SleepDebt",
-     "orderByTime": "ASC",
-     "policy": "default",
-     "refId": "A",
-     "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "balance_min"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "distinct"
-       },
-       {
-        "params": [
-         " / 60"
-        ],
-        "type": "math"
-       }
-      ]
-     ],
-     "tags": []
-    }
-   ],
-   "title": "Sleep debt (14 nights)",
    "type": "stat"
   },
   {
@@ -938,10 +815,10 @@
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 8,
-    "y": 12
+    "x": 0,
+    "y": 16,
+    "w": 6,
+    "h": 5
    },
    "id": 27,
    "options": {
@@ -983,7 +860,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     }
    ],
@@ -1034,10 +918,10 @@
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 12,
-    "y": 12
+    "x": 6,
+    "y": 16,
+    "w": 6,
+    "h": 5
    },
    "id": 37,
    "options": {
@@ -1097,7 +981,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "title": "SpO2",
@@ -1115,14 +1007,24 @@
     "type": "datasource",
     "uid": "-- Mixed --"
    },
-   "description": "",
+   "description": "Latest scored local day\u2019s reported total steps. Missing totals remain unknown; previous days are not filled forward.",
    "fieldConfig": {
     "defaults": {
      "color": {
       "mode": "thresholds"
      },
-     "displayName": "Steps \ud83d\udc5f",
-     "mappings": [],
+     "displayName": "Steps",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Steps not recorded",
+         "color": "text"
+        }
+       }
+      }
+     ],
      "max": 15000,
      "min": 0,
      "thresholds": {
@@ -1150,10 +1052,10 @@
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 16,
-    "y": 12
+    "x": 12,
+    "y": 16,
+    "w": 6,
+    "h": 5
    },
    "id": 30,
    "options": {
@@ -1179,98 +1081,71 @@
       "type": "influxdb",
       "uid": "health-stats-influx"
      },
-     "groupBy": [
-      {
-       "params": [
-        "1d"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "0"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "Steps_Intraday",
-     "orderByTime": "ASC",
-     "policy": "default",
      "refId": "A",
+     "rawQuery": true,
      "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "value"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "sum"
-       }
-      ]
-     ],
-     "tags": [],
-     "tz": "$TimeZone"
+     "alias": "Steps",
+     "query": "SELECT last(\"steps\") FROM \"DailyStatus\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
     }
    ],
-   "title": "Today's Steps",
-   "transformations": [
-    {
-     "id": "merge",
-     "options": {}
-    }
-   ],
+   "title": "Daily steps",
+   "transformations": [],
    "transparent": true,
-   "type": "gauge"
+   "type": "gauge",
+   "timeFrom": "36h",
+   "hideTimeOverride": true
   },
   {
    "datasource": {
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Last known values (no scale connected \u2014 sourced from your profile).",
+   "description": "Signed sleep balance against SLEEP_NEED_HOURS over 14 calendar days. Negative = less sleep than your target. Missing nights are excluded; check the nights-recorded card. This is a bookkeeping estimate, not a physiological debt measurement.",
    "fieldConfig": {
     "defaults": {
      "decimals": 1,
-     "mappings": [],
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-999": {
+         "text": "Sleep not recorded",
+         "color": "text"
+        }
+       }
+      }
+     ],
      "thresholds": {
       "mode": "absolute",
       "steps": [
        {
-        "color": "text"
+        "color": "red"
+       },
+       {
+        "color": "yellow",
+        "value": -3
+       },
+       {
+        "color": "green",
+        "value": -0.5
        }
       ]
      },
-     "unit": "none"
+     "unit": "h",
+     "noValue": "No recent data"
     },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Weight"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "kg"
-       }
-      ]
-     }
-    ]
+    "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 20,
-    "y": 12
+    "x": 18,
+    "y": 16,
+    "w": 6,
+    "h": 5
    },
-   "id": 212,
+   "id": 211,
    "options": {
     "colorMode": "value",
-    "graphMode": "none",
+    "graphMode": "area",
     "reduceOptions": {
      "calcs": [
       "lastNotNull"
@@ -1280,281 +1155,44 @@
    },
    "targets": [
     {
-     "alias": "Weight",
      "datasource": {
       "type": "influxdb",
       "uid": "health-stats-influx"
      },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "weight",
-     "orderByTime": "ASC",
-     "policy": "default",
      "refId": "A",
+     "rawQuery": true,
      "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "value"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "distinct"
-       }
-      ]
-     ],
-     "tags": []
-    },
-    {
-     "alias": "BMI",
-     "datasource": {
-      "type": "influxdb",
-      "uid": "health-stats-influx"
-     },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "bmi",
-     "orderByTime": "ASC",
-     "policy": "default",
-     "refId": "B",
-     "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "value"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "distinct"
-       }
-      ]
-     ],
-     "tags": []
+     "alias": "Sleep balance \u00b7 14 days",
+     "query": "SELECT last(\"sleep_balance\") FROM \"DailyStatus\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
     }
    ],
-   "title": "Body",
-   "type": "stat"
+   "title": "Sleep balance \u00b7 14 days",
+   "type": "stat",
+   "timeFrom": "36h",
+   "hideTimeOverride": true
   },
   {
    "datasource": {
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "VitalityEngine (WHOOP-Age method): published mortality-hazard ratios per factor vs population references, Gompertz-converted to years. A wellness comparison, not a clinical age. \u00b15y. Needs USER_AGE/USER_SEX in .env.",
+   "description": "Leave-one-out influence. Positive values support recovery; negative values reduce it. These influences do not add up to the total score. Each baseline uses prior calendar days only.",
    "fieldConfig": {
     "defaults": {
      "decimals": 1,
-     "mappings": [],
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "purple"
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-999": {
+         "text": "No current influence",
+         "color": "text"
+        }
        }
-      ]
-     },
-     "unit": "none"
-    },
-    "overrides": []
-   },
-   "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 0,
-    "y": 19
-   },
-   "id": 224,
-   "options": {
-    "colorMode": "value",
-    "graphMode": "area",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    }
-   },
-   "targets": [
-    {
-     "alias": "Body age",
-     "datasource": {
-      "type": "influxdb",
-      "uid": "health-stats-influx"
-     },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
       }
      ],
-     "measurement": "Vitality",
-     "orderByTime": "ASC",
-     "policy": "default",
-     "refId": "A",
-     "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "body_age"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "distinct"
-       }
-      ]
-     ],
-     "tags": []
-    }
-   ],
-   "title": "Body Age",
-   "type": "stat"
-  },
-  {
-   "datasource": {
-    "type": "influxdb",
-    "uid": "health-stats-influx"
-   },
-   "description": "0\u2013100; 50 = typical for your age. Same engine as Body Age.",
-   "fieldConfig": {
-    "defaults": {
-     "decimals": 0,
-     "mappings": [],
-     "max": 100,
-     "min": 0,
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "red"
-       },
-       {
-        "color": "yellow",
-        "value": 40
-       },
-       {
-        "color": "green",
-        "value": 55
-       }
-      ]
-     },
-     "unit": "none"
-    },
-    "overrides": []
-   },
-   "gridPos": {
-    "h": 7,
-    "w": 4,
-    "x": 4,
-    "y": 19
-   },
-   "id": 225,
-   "options": {
-    "colorMode": "value",
-    "graphMode": "area",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    }
-   },
-   "targets": [
-    {
-     "alias": "Vitality",
-     "datasource": {
-      "type": "influxdb",
-      "uid": "health-stats-influx"
-     },
-     "groupBy": [
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "Vitality",
-     "orderByTime": "ASC",
-     "policy": "default",
-     "refId": "A",
-     "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "value"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "distinct"
-       }
-      ]
-     ],
-     "tags": []
-    }
-   ],
-   "title": "Vitality",
-   "type": "stat"
-  },
-  {
-   "datasource": {
-    "type": "influxdb",
-    "uid": "health-stats-influx"
-   },
-   "description": "Leave-one-out attribution \u2014 each factor's points vs the score without it.",
-   "fieldConfig": {
-    "defaults": {
-     "decimals": 1,
-     "mappings": [],
-     "max": 12,
-     "min": -12,
+     "max": 50,
+     "min": -50,
      "thresholds": {
       "mode": "absolute",
       "steps": [
@@ -1572,10 +1210,10 @@
     "overrides": []
    },
    "gridPos": {
-    "h": 7,
-    "w": 8,
-    "x": 8,
-    "y": 19
+    "x": 0,
+    "y": 21,
+    "w": 12,
+    "h": 6
    },
    "id": 226,
    "options": {
@@ -1634,108 +1272,42 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "title": "Why: today's recovery",
-   "type": "bargauge"
+   "type": "bargauge",
+   "timeFrom": "36h",
+   "hideTimeOverride": true
   },
   {
-   "datasource": {
-    "type": "influxdb",
-    "uid": "health-stats-influx"
-   },
-   "description": "Signed years each factor adds (+ ages you) or removes (\u2212 protective).",
-   "fieldConfig": {
-    "defaults": {
-     "decimals": 2,
-     "mappings": [],
-     "max": 3,
-     "min": -3,
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green"
-       },
-       {
-        "color": "red",
-        "value": 0.01
-       }
-      ]
-     },
-     "unit": "none"
-    },
-    "overrides": []
+   "id": 233,
+   "title": "What supports today\u2019s score",
+   "type": "text",
+   "options": {
+    "mode": "markdown",
+    "content": "Recovery compares **your readings with your prior 30 days**. Four prior HRV nights unlock an initial estimate. Missing inputs are omitted and the remaining weights are renormalized.\n\n**Check coverage first.** A low strain with little recorded heart rate does not establish a rest day. Sleep balance covers only recorded nights.\n\n**Vital watch** looks for several changes together. \u201cLearning / missing data\u201d means there is not enough evidence to evaluate it. An isolated change can exist even when the watch is quiet."
    },
    "gridPos": {
-    "h": 7,
-    "w": 8,
-    "x": 16,
-    "y": 19
-   },
-   "id": 227,
-   "options": {
-    "displayMode": "gradient",
-    "orientation": "horizontal",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    },
-    "showUnfilled": true
-   },
-   "targets": [
-    {
-     "alias": "$tag_factor",
-     "datasource": {
-      "type": "influxdb",
-      "uid": "health-stats-influx"
-     },
-     "groupBy": [
-      {
-       "params": [
-        "factor"
-       ],
-       "type": "tag"
-      },
-      {
-       "params": [
-        "$__interval"
-       ],
-       "type": "time"
-      },
-      {
-       "params": [
-        "null"
-       ],
-       "type": "fill"
-      }
-     ],
-     "measurement": "VitalityDriver",
-     "orderByTime": "ASC",
-     "policy": "default",
-     "refId": "A",
-     "resultFormat": "time_series",
-     "select": [
-      [
-       {
-        "params": [
-         "years"
-        ],
-        "type": "field"
-       },
-       {
-        "params": [],
-        "type": "distinct"
-       }
-      ]
-     ],
-     "tags": []
-    }
-   ],
-   "title": "Why: body age (years per factor)",
-   "type": "bargauge"
+    "x": 12,
+    "y": 21,
+    "w": 12,
+    "h": 6
+   }
   },
   {
    "collapsed": false,
@@ -1743,7 +1315,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 26
+    "y": 27
    },
    "id": 220,
    "panels": [],
@@ -1827,7 +1399,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 27
+    "y": 28
    },
    "id": 66,
    "options": {
@@ -1867,8 +1439,6 @@
      "measurement": "HeartRate_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT moving_average(mean(\"value\"), 6) FROM \"HeartRate_Intraday\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
-     "queryType": "randomWalk",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -1886,7 +1456,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "timeFrom": "7d",
@@ -2038,7 +1616,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 27
+    "y": 28
    },
    "hideTimeOverride": true,
    "id": 39,
@@ -2082,8 +1660,6 @@
      "measurement": "Sleep Levels",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT sleep_type FROM sleep_levels WHERE short = false",
-     "queryType": "randomWalk",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -2106,8 +1682,15 @@
        "key": "isMainSleep",
        "operator": "=",
        "value": "True"
+      },
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
       }
-     ]
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "timeFrom": "7d",
@@ -2191,7 +1774,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 35
+    "y": 36
    },
    "id": 75,
    "options": {
@@ -2231,8 +1814,6 @@
      "measurement": "Steps_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT moving_average(mean(\"value\"), 6) FROM \"HeartRate_Intraday\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
-     "queryType": "randomWalk",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -2250,7 +1831,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "timeFrom": "7d",
@@ -2342,7 +1931,7 @@
        "type": "linear"
       },
       "showPoints": "auto",
-      "spanNulls": 60000,
+      "spanNulls": false,
       "stacking": {
        "group": "A",
        "mode": "none"
@@ -2450,7 +2039,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 35
+    "y": 36
    },
    "hideTimeOverride": true,
    "id": 36,
@@ -2498,7 +2087,6 @@
      "measurement": "SPO2_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "queryType": "randomWalk",
      "refId": "A",
      "resultFormat": "time_series",
      "select": [
@@ -2515,7 +2103,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "timeFrom": "7d",
@@ -2593,7 +2189,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 35
+    "y": 36
    },
    "hideTimeOverride": true,
    "id": 67,
@@ -2639,7 +2235,7 @@
      "measurement": "HeartRate_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "select mean_value from (SELECT mean(\"value\") as mean_value FROM \"HeartRate_Intraday\" WHERE $timeFilter GROUP BY time(1m) fill(null)) where mean_value <= 96",
+     "query": "select mean_value from (SELECT mean(\"value\") as mean_value FROM \"HeartRate_Intraday\" WHERE \"Device\" =~ /^$Device$/ AND $timeFilter GROUP BY time(1m) fill(null)) where mean_value <= 96 tz('$TimeZone')",
      "queryType": "randomWalk",
      "rawQuery": true,
      "refId": "A",
@@ -2671,7 +2267,7 @@
      "measurement": "HeartRate_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "select mean_value from (SELECT mean(\"value\") as mean_value FROM \"HeartRate_Intraday\" WHERE $timeFilter GROUP BY time(1m) fill(null)) where mean_value > 96",
+     "query": "select mean_value from (SELECT mean(\"value\") as mean_value FROM \"HeartRate_Intraday\" WHERE \"Device\" =~ /^$Device$/ AND $timeFilter GROUP BY time(1m) fill(null)) where mean_value > 96 tz('$TimeZone')",
      "queryType": "randomWalk",
      "rawQuery": true,
      "refId": "B",
@@ -2699,7 +2295,7 @@
      "measurement": "HeartRate_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "select mean_value from (SELECT mean(\"value\") as mean_value FROM \"HeartRate_Intraday\" WHERE $timeFilter GROUP BY time(1m) fill(null)) where mean_value < 60",
+     "query": "select mean_value from (SELECT mean(\"value\") as mean_value FROM \"HeartRate_Intraday\" WHERE \"Device\" =~ /^$Device$/ AND $timeFilter GROUP BY time(1m) fill(null)) where mean_value < 60 tz('$TimeZone')",
      "queryType": "randomWalk",
      "rawQuery": true,
      "refId": "C",
@@ -2727,7 +2323,7 @@
      "measurement": "HeartRate_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "select mean_value from (SELECT mean(\"value\") as mean_value FROM \"HeartRate_Intraday\" WHERE $timeFilter GROUP BY time(1m) fill(null)) where mean_value > 110",
+     "query": "select mean_value from (SELECT mean(\"value\") as mean_value FROM \"HeartRate_Intraday\" WHERE \"Device\" =~ /^$Device$/ AND $timeFilter GROUP BY time(1m) fill(null)) where mean_value > 110 tz('$TimeZone')",
      "queryType": "randomWalk",
      "rawQuery": true,
      "refId": "D",
@@ -2776,7 +2372,8 @@
       "stacking": {
        "group": "A",
        "mode": "normal"
-      }
+      },
+      "spanNulls": false
      },
      "mappings": [],
      "unit": "m"
@@ -2787,7 +2384,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 43
+    "y": 44
    },
    "id": 90,
    "options": {
@@ -2847,7 +2444,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "Cardio",
@@ -2888,7 +2493,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "Peak",
@@ -2929,7 +2542,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "timeFrom": "7d",
@@ -2987,7 +2608,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 43
+    "y": 44
    },
    "id": 15,
    "options": {
@@ -3055,7 +2676,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     },
     {
@@ -3082,7 +2710,6 @@
      "measurement": "HR zones",
      "orderByTime": "ASC",
      "policy": "default",
-     "queryType": "randomWalk",
      "refId": "A",
      "resultFormat": "time_series",
      "select": [
@@ -3098,7 +2725,16 @@
         "type": "distinct"
        }
       ]
-     ]
+     ],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "Peak",
@@ -3139,7 +2775,16 @@
         "type": "distinct"
        }
       ]
-     ]
+     ],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "timeFrom": "7d",
@@ -3152,7 +2797,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 51
+    "y": 52
    },
    "id": 221,
    "panels": [],
@@ -3179,7 +2824,7 @@
       "lineWidth": 2,
       "pointSize": 5,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "dashed"
       }
@@ -3252,7 +2897,7 @@
        },
        {
         "id": "custom.spanNulls",
-        "value": true
+        "value": false
        }
       ]
      },
@@ -3286,7 +2931,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 52
+    "y": 53
    },
    "id": 202,
    "options": {
@@ -3346,7 +2991,21 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "7-day trend",
@@ -3355,7 +3014,7 @@
       "uid": "health-stats-influx"
      },
      "hide": false,
-     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"Recovery\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"Recovery\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none) tz('$TimeZone')",
      "rawQuery": true,
      "refId": "T",
      "resultFormat": "time_series"
@@ -3384,7 +3043,7 @@
       "lineWidth": 2,
       "pointSize": 5,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "dashed"
       }
@@ -3461,7 +3120,7 @@
        },
        {
         "id": "custom.spanNulls",
-        "value": true
+        "value": false
        }
       ]
      },
@@ -3495,7 +3154,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 52
+    "y": 53
    },
    "id": 204,
    "options": {
@@ -3555,7 +3214,21 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "7-day trend",
@@ -3564,7 +3237,7 @@
       "uid": "health-stats-influx"
      },
      "hide": false,
-     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"Strain\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"Strain\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none) tz('$TimeZone')",
      "rawQuery": true,
      "refId": "T",
      "resultFormat": "time_series"
@@ -3592,7 +3265,7 @@
       "lineWidth": 2,
       "pointSize": 4,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "dashed+area"
       }
@@ -3624,7 +3297,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 52
+    "y": 53
    },
    "id": 207,
    "options": {
@@ -3672,7 +3345,21 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "title": "Illness anomaly score",
@@ -3683,7 +3370,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Down = getting fitter. Driven by 7-day resting HR + activity.",
+   "description": "Heuristic adaptation of the Nes fitness model. Activity index is inferred from strain, not the original questionnaire. Requires 4 resting-HR and 4 strain days in 7 calendar days. No validated error interval. USER_AGE / USER_SEX must be set.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -3697,7 +3384,7 @@
       "lineWidth": 2,
       "pointSize": 4,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "off"
       }
@@ -3719,7 +3406,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 60
+    "y": 61
    },
    "id": 213,
    "options": {
@@ -3767,10 +3454,24 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
-   "title": "Fitness Age trend",
+   "title": "Fitness age \u00b7 experimental trend",
    "type": "timeseries"
   },
   {
@@ -3778,7 +3479,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Each forecast point was made the evening before \u2014 how predictable are you?",
+   "description": "Reconstructed recovery estimate using recorded history. Recomputed with backfills; not an archived prospective prediction. Band is a heuristic spread, not a calibrated confidence interval.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -3792,7 +3493,7 @@
       "lineWidth": 2,
       "pointSize": 4,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "off"
       }
@@ -3833,6 +3534,64 @@
         }
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Heuristic lower"
+      },
+      "properties": [
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          4,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "text"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Heuristic upper"
+      },
+      "properties": [
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          4,
+          4
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "text"
+        }
+       }
+      ]
      }
     ]
    },
@@ -3840,7 +3599,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 60
+    "y": 61
    },
    "id": 214,
    "options": {
@@ -3888,7 +3647,21 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "forecast",
@@ -3929,10 +3702,46 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "C",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "alias": "Heuristic lower",
+     "query": "SELECT \"lo\" FROM \"RecoveryForecast\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "D",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "alias": "Heuristic upper",
+     "query": "SELECT \"hi\" FROM \"RecoveryForecast\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter"
     }
    ],
-   "title": "Recovery: forecast vs actual",
+   "title": "Recovery \u00b7 reconstructed estimates vs actual",
    "type": "timeseries"
   },
   {
@@ -3954,7 +3763,7 @@
       "lineWidth": 2,
       "pointSize": 4,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "off"
       }
@@ -3984,7 +3793,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 60
+    "y": 61
    },
    "id": 208,
    "options": {
@@ -4038,7 +3847,21 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "title": "Sleep debt (14-night ledger)",
@@ -4272,7 +4095,7 @@
        },
        {
         "id": "custom.spanNulls",
-        "value": true
+        "value": false
        }
       ]
      }
@@ -4282,7 +4105,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 68
+    "y": 69
    },
    "id": 32,
    "options": {
@@ -4329,7 +4152,6 @@
      "measurement": "RestingHR",
      "orderByTime": "ASC",
      "policy": "default",
-     "queryType": "randomWalk",
      "refId": "A",
      "resultFormat": "time_series",
      "select": [
@@ -4346,7 +4168,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "Band lo",
@@ -4392,8 +4222,21 @@
        "key": "metric",
        "operator": "=",
        "value": "resting_hr"
+      },
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
       }
-     ]
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "Band hi",
@@ -4439,8 +4282,21 @@
        "key": "metric",
        "operator": "=",
        "value": "resting_hr"
+      },
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
       }
-     ]
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "7-day trend",
@@ -4449,7 +4305,7 @@
       "uid": "health-stats-influx"
      },
      "hide": false,
-     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"RestingHR\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"RestingHR\" WHERE \"Device\" =~ /^$Device$/ AND time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none) tz('$TimeZone')",
      "rawQuery": true,
      "refId": "T",
      "resultFormat": "time_series"
@@ -4699,7 +4555,7 @@
        },
        {
         "id": "custom.spanNulls",
-        "value": true
+        "value": false
        }
       ]
      },
@@ -4733,7 +4589,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 68
+    "y": 69
    },
    "id": 35,
    "options": {
@@ -4780,7 +4636,6 @@
      "measurement": "HRV",
      "orderByTime": "ASC",
      "policy": "default",
-     "queryType": "randomWalk",
      "refId": "A",
      "resultFormat": "time_series",
      "select": [
@@ -4797,7 +4652,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "Band lo",
@@ -4843,8 +4706,21 @@
        "key": "metric",
        "operator": "=",
        "value": "hrv"
+      },
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
       }
-     ]
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "Band hi",
@@ -4890,8 +4766,21 @@
        "key": "metric",
        "operator": "=",
        "value": "hrv"
+      },
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
       }
-     ]
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "7-day trend",
@@ -4900,7 +4789,7 @@
       "uid": "health-stats-influx"
      },
      "hide": false,
-     "query": "SELECT MOVING_AVERAGE(MEAN(\"dailyRmssd\"), 7) FROM \"HRV\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"dailyRmssd\"), 7) FROM \"HRV\" WHERE \"Device\" =~ /^$Device$/ AND time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none) tz('$TimeZone')",
      "rawQuery": true,
      "refId": "T",
      "resultFormat": "time_series"
@@ -4928,7 +4817,7 @@
       "lineWidth": 2,
       "pointSize": 4,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "off"
       }
@@ -4950,7 +4839,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 68
+    "y": 69
    },
    "id": 215,
    "options": {
@@ -4998,7 +4887,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "title": "VO\u2082max (cardio fitness)",
@@ -5196,7 +5093,7 @@
        },
        {
         "id": "custom.spanNulls",
-        "value": true
+        "value": false
        }
       ]
      }
@@ -5206,7 +5103,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 76
+    "y": 77
    },
    "id": 7,
    "options": {
@@ -5253,7 +5150,6 @@
      "measurement": "SPO2",
      "orderByTime": "ASC",
      "policy": "default",
-     "queryType": "randomWalk",
      "refId": "A",
      "resultFormat": "time_series",
      "select": [
@@ -5270,7 +5166,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "7-day trend",
@@ -5279,7 +5183,7 @@
       "uid": "health-stats-influx"
      },
      "hide": false,
-     "query": "SELECT MOVING_AVERAGE(MEAN(\"avg\"), 7) FROM \"SPO2\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"avg\"), 7) FROM \"SPO2\" WHERE \"Device\" =~ /^$Device$/ AND time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none) tz('$TimeZone')",
      "rawQuery": true,
      "refId": "T",
      "resultFormat": "time_series"
@@ -5434,7 +5338,7 @@
        },
        {
         "id": "custom.spanNulls",
-        "value": true
+        "value": false
        }
       ]
      },
@@ -5468,7 +5372,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 76
+    "y": 77
    },
    "id": 5,
    "options": {
@@ -5515,7 +5419,6 @@
      "measurement": "BreathingRate",
      "orderByTime": "ASC",
      "policy": "default",
-     "queryType": "randomWalk",
      "refId": "A",
      "resultFormat": "time_series",
      "select": [
@@ -5532,7 +5435,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "7-day trend",
@@ -5541,7 +5452,7 @@
       "uid": "health-stats-influx"
      },
      "hide": false,
-     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"BreathingRate\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"value\"), 7) FROM \"BreathingRate\" WHERE \"Device\" =~ /^$Device$/ AND time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none) tz('$TimeZone')",
      "rawQuery": true,
      "refId": "T",
      "resultFormat": "time_series"
@@ -5569,7 +5480,7 @@
       "lineWidth": 2,
       "pointSize": 4,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "off"
       }
@@ -5631,7 +5542,7 @@
        },
        {
         "id": "custom.spanNulls",
-        "value": true
+        "value": false
        }
       ]
      }
@@ -5641,7 +5552,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 76
+    "y": 77
    },
    "id": 216,
    "options": {
@@ -5689,7 +5600,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "7-day trend",
@@ -5698,7 +5617,7 @@
       "uid": "health-stats-influx"
      },
      "hide": false,
-     "query": "SELECT MOVING_AVERAGE(MEAN(\"RelativeValue\"), 7) FROM \"Skin Temperature Variation\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"RelativeValue\"), 7) FROM \"Skin Temperature Variation\" WHERE \"Device\" =~ /^$Device$/ AND time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none) tz('$TimeZone')",
      "rawQuery": true,
      "refId": "T",
      "resultFormat": "time_series"
@@ -5712,7 +5631,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "CircadianEngine: cosinor fit over your rest\u2013activity rhythm. Positive = body clock runs later than your sleep schedule implies (night-owl lean). Within \u00b120 min = aligned. Silent until 7 days of intraday activity exist. Jet-lag planner: `docker exec compute-metrics python compute_metrics.py --plan-shift +6`. 7-day moving-average trend line overlaid on the daily values.",
+   "description": "Activity-rhythm cosinor estimate, not a measured circadian phase or temperature minimum. Missing activity affects the fit. Only published with at least 7 days and a detectable rhythm.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -5727,7 +5646,7 @@
       "lineWidth": 2,
       "pointSize": 4,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "dashed"
       }
@@ -5797,7 +5716,7 @@
        },
        {
         "id": "custom.spanNulls",
-        "value": true
+        "value": false
        }
       ]
      },
@@ -5831,7 +5750,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 84
+    "y": 85
    },
    "id": 228,
    "options": {
@@ -5879,7 +5798,21 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "7-day trend",
@@ -5888,13 +5821,13 @@
       "uid": "health-stats-influx"
      },
      "hide": false,
-     "query": "SELECT MOVING_AVERAGE(MEAN(\"offset_min\"), 7) FROM \"Circadian\" WHERE time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none)",
+     "query": "SELECT MOVING_AVERAGE(MEAN(\"offset_min\"), 7) FROM \"Circadian\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND time >= '${__from:date:iso}' - 7d AND time <= '${__to:date:iso}' GROUP BY time(1d) fill(none) tz('$TimeZone')",
      "rawQuery": true,
      "refId": "T",
      "resultFormat": "time_series"
     }
    ],
-   "title": "Body clock vs schedule",
+   "title": "Body clock vs schedule \u00b7 experimental",
    "type": "timeseries"
   },
   {
@@ -5902,7 +5835,7 @@
     "type": "influxdb",
     "uid": "health-stats-influx"
    },
-   "description": "Clock hour of your daily activity peak from the cosinor fit \u2014 drift here means your days are shifting (travel, schedule change). Estimated temp-minimum sits ~12 h earlier.",
+   "description": "Activity-rhythm cosinor estimate, not a measured circadian phase or temperature minimum. Missing activity affects the fit. Only published with at least 7 days and a detectable rhythm.",
    "fieldConfig": {
     "defaults": {
      "color": {
@@ -5917,7 +5850,7 @@
       "lineWidth": 2,
       "pointSize": 4,
       "showPoints": "auto",
-      "spanNulls": true,
+      "spanNulls": false,
       "thresholdsStyle": {
        "mode": "off"
       }
@@ -5942,7 +5875,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 84
+    "y": 85
    },
    "id": 229,
    "options": {
@@ -5990,10 +5923,24 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      },
+      {
+       "condition": "AND",
+       "key": "model",
+       "operator": "=",
+       "value": "2"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
-   "title": "Activity rhythm (acrophase)",
+   "title": "Activity rhythm (acrophase) \u00b7 experimental",
    "type": "timeseries"
   },
   {
@@ -6109,7 +6056,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 92
+    "y": 93
    },
    "id": 44,
    "options": {
@@ -6161,7 +6108,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -6179,7 +6125,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     },
     {
@@ -6206,7 +6159,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "B",
      "resultFormat": "time_series",
@@ -6224,7 +6176,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     },
     {
@@ -6251,7 +6210,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "C",
      "resultFormat": "time_series",
@@ -6269,7 +6227,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     },
     {
@@ -6296,7 +6261,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "D",
      "resultFormat": "time_series",
@@ -6314,7 +6278,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     }
    ],
@@ -6374,7 +6345,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 92
+    "y": 93
    },
    "id": 45,
    "options": {
@@ -6426,7 +6397,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "F",
      "resultFormat": "time_series",
@@ -6444,7 +6414,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     }
    ],
@@ -6538,7 +6515,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 92
+    "y": 93
    },
    "id": 48,
    "options": {
@@ -6592,7 +6569,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "F",
      "resultFormat": "time_series",
@@ -6610,7 +6586,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     },
     {
@@ -6637,7 +6620,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -6655,7 +6637,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "REM",
@@ -6681,7 +6671,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "B",
      "resultFormat": "time_series",
@@ -6699,7 +6688,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     },
     {
      "alias": "Awake",
@@ -6725,7 +6722,6 @@
      "measurement": "Sleep Summary",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT distinct(\"minutes_deep\") FROM \"sleep\" WHERE is_main_sleep = true AND $timeFilter GROUP BY time($__interval) fill(null)",
      "rawQuery": false,
      "refId": "C",
      "resultFormat": "time_series",
@@ -6743,7 +6739,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "title": "Average Sleep trends",
@@ -6805,7 +6809,7 @@
     "h": 9,
     "w": 12,
     "x": 0,
-    "y": 100
+    "y": 101
    },
    "id": 42,
    "options": {
@@ -6873,8 +6877,6 @@
      "measurement": "Sleep Levels",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT median(\"level\") FROM \"Sleep Levels\" WHERE $timeFilter GROUP BY time(1h)",
-     "queryType": "randomWalk",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -6892,7 +6894,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     }
    ],
@@ -6941,7 +6950,7 @@
     "h": 9,
     "w": 12,
     "x": 12,
-    "y": 100
+    "y": 101
    },
    "id": 29,
    "options": {
@@ -6978,7 +6987,6 @@
      "measurement": "Steps_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "queryType": "randomWalk",
      "refId": "A",
      "resultFormat": "time_series",
      "select": [
@@ -6995,7 +7003,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     }
    ],
@@ -7060,7 +7075,7 @@
     "h": 9,
     "w": 12,
     "x": 0,
-    "y": 109
+    "y": 110
    },
    "id": 17,
    "options": {
@@ -7099,8 +7114,6 @@
      "measurement": "Total Steps",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT sum(\"value\") FROM \"Steps\" WHERE $timeFilter GROUP BY time(1d, ) fill(null)",
-     "queryType": "randomWalk",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -7114,7 +7127,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "title": "Steps",
@@ -7171,7 +7192,7 @@
     "h": 9,
     "w": 12,
     "x": 12,
-    "y": 109
+    "y": 110
    },
    "id": 23,
    "options": {
@@ -7222,7 +7243,6 @@
      "measurement": "distance",
      "orderByTime": "ASC",
      "policy": "default",
-     "queryType": "randomWalk",
      "refId": "A",
      "resultFormat": "time_series",
      "select": [
@@ -7239,7 +7259,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     }
    ],
@@ -7252,7 +7279,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 118
+    "y": 119
    },
    "id": 222,
    "panels": [],
@@ -7336,7 +7363,7 @@
     "h": 8,
     "w": 9,
     "x": 0,
-    "y": 119
+    "y": 120
    },
    "id": 217,
    "options": {
@@ -7376,8 +7403,6 @@
      "measurement": "HeartRate_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT moving_average(mean(\"value\"), 6) FROM \"HeartRate_Intraday\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
-     "queryType": "randomWalk",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -7395,7 +7420,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "timeFrom": "24h",
@@ -7518,7 +7551,7 @@
     "h": 8,
     "w": 9,
     "x": 9,
-    "y": 119
+    "y": 120
    },
    "id": 218,
    "options": {
@@ -7558,8 +7591,6 @@
      "measurement": "Steps_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT moving_average(mean(\"value\"), 6) FROM \"HeartRate_Intraday\" WHERE $timeFilter GROUP BY time($__interval) fill(null)",
-     "queryType": "randomWalk",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -7577,7 +7608,15 @@
        }
       ]
      ],
-     "tags": []
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
+     "tz": "$TimeZone"
     }
    ],
    "timeFrom": "24h",
@@ -7681,7 +7720,7 @@
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 119
+    "y": 120
    },
    "id": 9,
    "options": {
@@ -7727,8 +7766,6 @@
      "measurement": "HeartRate_Intraday",
      "orderByTime": "ASC",
      "policy": "default",
-     "query": "SELECT mean(value) FROM \"heartrate\" WHERE $timeFilter GROUP BY time(2m) fill(0)",
-     "queryType": "randomWalk",
      "rawQuery": false,
      "refId": "A",
      "resultFormat": "time_series",
@@ -7746,7 +7783,14 @@
        }
       ]
      ],
-     "tags": [],
+     "tags": [
+      {
+       "condition": "AND",
+       "key": "Device",
+       "operator": "=~",
+       "value": "/^$Device$/"
+      }
+     ],
      "tz": "$TimeZone"
     }
    ],
@@ -7845,7 +7889,7 @@
     "h": 9,
     "w": 24,
     "x": 0,
-    "y": 127
+    "y": 128
    },
    "id": 34,
    "options": {
@@ -7875,7 +7919,7 @@
       "type": "influxdb",
       "uid": "health-stats-influx"
      },
-     "query": "SELECT \"ActivityName\" AS \"Activity\", \"duration\" AS \"Duration\", \"calories\" AS \"Calories\", \"distance\" AS \"Distance\" FROM \"Activity Records\" WHERE $timeFilter ORDER BY time DESC LIMIT 25",
+     "query": "SELECT \"ActivityName\" AS \"Activity\", \"duration\" AS \"Duration\", \"calories\" AS \"Calories\", \"distance\" AS \"Distance\" FROM \"Activity Records\" WHERE \"Device\" =~ /^$Device$/ AND $timeFilter ORDER BY time DESC LIMIT 25",
      "rawQuery": true,
      "refId": "A",
      "resultFormat": "table"
@@ -7892,6 +7936,665 @@
     }
    ],
    "type": "table"
+  },
+  {
+   "id": 234,
+   "title": "Experimental comparisons & body measurements",
+   "type": "row",
+   "collapsed": true,
+   "gridPos": {
+    "x": 0,
+    "y": 138,
+    "w": 24,
+    "h": 1
+   },
+   "panels": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "description": "Heuristic adaptation of the Nes fitness model. Activity index is inferred from strain, not the original questionnaire. Requires 4 resting-HR and 4 strain days in 7 calendar days. No validated error interval. USER_AGE / USER_SEX must be set.",
+     "fieldConfig": {
+      "defaults": {
+       "decimals": 1,
+       "mappings": [],
+       "thresholds": {
+        "mode": "absolute",
+        "steps": [
+         {
+          "color": "blue"
+         }
+        ]
+       },
+       "unit": "none"
+      },
+      "overrides": []
+     },
+     "gridPos": {
+      "x": 0,
+      "y": 139,
+      "w": 6,
+      "h": 6
+     },
+     "id": 209,
+     "options": {
+      "colorMode": "value",
+      "graphMode": "area",
+      "reduceOptions": {
+       "calcs": [
+        "lastNotNull"
+       ]
+      },
+      "textMode": "auto"
+     },
+     "targets": [
+      {
+       "alias": "Fitness age",
+       "datasource": {
+        "type": "influxdb",
+        "uid": "health-stats-influx"
+       },
+       "groupBy": [
+        {
+         "params": [
+          "$__interval"
+         ],
+         "type": "time"
+        },
+        {
+         "params": [
+          "null"
+         ],
+         "type": "fill"
+        }
+       ],
+       "measurement": "FitnessAge",
+       "orderByTime": "ASC",
+       "policy": "default",
+       "refId": "A",
+       "resultFormat": "time_series",
+       "select": [
+        [
+         {
+          "params": [
+           "value"
+          ],
+          "type": "field"
+         },
+         {
+          "params": [],
+          "type": "distinct"
+         }
+        ]
+       ],
+       "tags": [
+        {
+         "condition": "AND",
+         "key": "Device",
+         "operator": "=~",
+         "value": "/^$Device$/"
+        },
+        {
+         "condition": "AND",
+         "key": "model",
+         "operator": "=",
+         "value": "2"
+        }
+       ],
+       "tz": "$TimeZone"
+      }
+     ],
+     "title": "Fitness age \u00b7 experimental",
+     "type": "stat"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "description": "Reconstructed recovery estimate using recorded history. Recomputed with backfills; not an archived prospective prediction. Band is a heuristic spread, not a calibrated confidence interval.",
+     "fieldConfig": {
+      "defaults": {
+       "decimals": 0,
+       "mappings": [],
+       "thresholds": {
+        "mode": "absolute",
+        "steps": [
+         {
+          "color": "red"
+         },
+         {
+          "color": "yellow",
+          "value": 34
+         },
+         {
+          "color": "green",
+          "value": 67
+         }
+        ]
+       },
+       "unit": "none"
+      },
+      "overrides": []
+     },
+     "gridPos": {
+      "x": 6,
+      "y": 139,
+      "w": 6,
+      "h": 6
+     },
+     "id": 210,
+     "options": {
+      "colorMode": "value",
+      "graphMode": "none",
+      "reduceOptions": {
+       "calcs": [
+        "lastNotNull"
+       ]
+      },
+      "textMode": "auto"
+     },
+     "targets": [
+      {
+       "datasource": {
+        "type": "influxdb",
+        "uid": "health-stats-influx"
+       },
+       "refId": "A",
+       "rawQuery": true,
+       "resultFormat": "time_series",
+       "alias": "Estimate",
+       "query": "SELECT last(\"value\") FROM \"RecoveryForecast\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND time >= now() - 2d AND time <= now() + 2d"
+      },
+      {
+       "datasource": {
+        "type": "influxdb",
+        "uid": "health-stats-influx"
+       },
+       "refId": "B",
+       "rawQuery": true,
+       "resultFormat": "time_series",
+       "alias": "Heuristic \u00b1 points",
+       "query": "SELECT last(\"band\") FROM \"RecoveryForecast\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND time >= now() - 2d AND time <= now() + 2d"
+      }
+     ],
+     "title": "Next-day estimate \u00b7 experimental",
+     "type": "stat"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "description": "Experimental population-based comparison. Correlated wearable factors and assumed hazard weights do not establish an individual biological age or mortality risk. Each factor requires 7 observations in 14 calendar days. No validated \u00b15-year interval.",
+     "fieldConfig": {
+      "defaults": {
+       "decimals": 1,
+       "mappings": [],
+       "thresholds": {
+        "mode": "absolute",
+        "steps": [
+         {
+          "color": "purple"
+         }
+        ]
+       },
+       "unit": "none"
+      },
+      "overrides": []
+     },
+     "gridPos": {
+      "x": 12,
+      "y": 139,
+      "w": 6,
+      "h": 6
+     },
+     "id": 224,
+     "options": {
+      "colorMode": "value",
+      "graphMode": "area",
+      "reduceOptions": {
+       "calcs": [
+        "lastNotNull"
+       ]
+      }
+     },
+     "targets": [
+      {
+       "alias": "Body age",
+       "datasource": {
+        "type": "influxdb",
+        "uid": "health-stats-influx"
+       },
+       "groupBy": [
+        {
+         "params": [
+          "$__interval"
+         ],
+         "type": "time"
+        },
+        {
+         "params": [
+          "null"
+         ],
+         "type": "fill"
+        }
+       ],
+       "measurement": "Vitality",
+       "orderByTime": "ASC",
+       "policy": "default",
+       "refId": "A",
+       "resultFormat": "time_series",
+       "select": [
+        [
+         {
+          "params": [
+           "body_age"
+          ],
+          "type": "field"
+         },
+         {
+          "params": [],
+          "type": "distinct"
+         }
+        ]
+       ],
+       "tags": [
+        {
+         "condition": "AND",
+         "key": "Device",
+         "operator": "=~",
+         "value": "/^$Device$/"
+        },
+        {
+         "condition": "AND",
+         "key": "model",
+         "operator": "=",
+         "value": "2"
+        }
+       ],
+       "tz": "$TimeZone"
+      }
+     ],
+     "title": "Body age \u00b7 experimental",
+     "type": "stat"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "description": "Experimental population-based comparison. Correlated wearable factors and assumed hazard weights do not establish an individual biological age or mortality risk. Each factor requires 7 observations in 14 calendar days. No validated \u00b15-year interval.",
+     "fieldConfig": {
+      "defaults": {
+       "decimals": 0,
+       "mappings": [],
+       "max": 100,
+       "min": 0,
+       "thresholds": {
+        "mode": "absolute",
+        "steps": [
+         {
+          "color": "red"
+         },
+         {
+          "color": "yellow",
+          "value": 40
+         },
+         {
+          "color": "green",
+          "value": 55
+         }
+        ]
+       },
+       "unit": "none"
+      },
+      "overrides": []
+     },
+     "gridPos": {
+      "x": 18,
+      "y": 139,
+      "w": 6,
+      "h": 6
+     },
+     "id": 225,
+     "options": {
+      "colorMode": "value",
+      "graphMode": "area",
+      "reduceOptions": {
+       "calcs": [
+        "lastNotNull"
+       ]
+      }
+     },
+     "targets": [
+      {
+       "alias": "Vitality",
+       "datasource": {
+        "type": "influxdb",
+        "uid": "health-stats-influx"
+       },
+       "groupBy": [
+        {
+         "params": [
+          "$__interval"
+         ],
+         "type": "time"
+        },
+        {
+         "params": [
+          "null"
+         ],
+         "type": "fill"
+        }
+       ],
+       "measurement": "Vitality",
+       "orderByTime": "ASC",
+       "policy": "default",
+       "refId": "A",
+       "resultFormat": "time_series",
+       "select": [
+        [
+         {
+          "params": [
+           "value"
+          ],
+          "type": "field"
+         },
+         {
+          "params": [],
+          "type": "distinct"
+         }
+        ]
+       ],
+       "tags": [
+        {
+         "condition": "AND",
+         "key": "Device",
+         "operator": "=~",
+         "value": "/^$Device$/"
+        },
+        {
+         "condition": "AND",
+         "key": "model",
+         "operator": "=",
+         "value": "2"
+        }
+       ],
+       "tz": "$TimeZone"
+      }
+     ],
+     "title": "Vitality \u00b7 experimental",
+     "type": "stat"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "description": "Experimental population-based comparison. Correlated wearable factors and assumed hazard weights do not establish an individual biological age or mortality risk. Each factor requires 7 observations in 14 calendar days. No validated \u00b15-year interval.",
+     "fieldConfig": {
+      "defaults": {
+       "decimals": 2,
+       "mappings": [],
+       "max": 3,
+       "min": -3,
+       "thresholds": {
+        "mode": "absolute",
+        "steps": [
+         {
+          "color": "green"
+         },
+         {
+          "color": "red",
+          "value": 0.01
+         }
+        ]
+       },
+       "unit": "none"
+      },
+      "overrides": []
+     },
+     "gridPos": {
+      "x": 0,
+      "y": 145,
+      "w": 12,
+      "h": 7
+     },
+     "id": 227,
+     "options": {
+      "displayMode": "gradient",
+      "orientation": "horizontal",
+      "reduceOptions": {
+       "calcs": [
+        "lastNotNull"
+       ]
+      },
+      "showUnfilled": true
+     },
+     "targets": [
+      {
+       "alias": "$tag_factor",
+       "datasource": {
+        "type": "influxdb",
+        "uid": "health-stats-influx"
+       },
+       "groupBy": [
+        {
+         "params": [
+          "factor"
+         ],
+         "type": "tag"
+        },
+        {
+         "params": [
+          "$__interval"
+         ],
+         "type": "time"
+        },
+        {
+         "params": [
+          "null"
+         ],
+         "type": "fill"
+        }
+       ],
+       "measurement": "VitalityDriver",
+       "orderByTime": "ASC",
+       "policy": "default",
+       "refId": "A",
+       "resultFormat": "time_series",
+       "select": [
+        [
+         {
+          "params": [
+           "years"
+          ],
+          "type": "field"
+         },
+         {
+          "params": [],
+          "type": "distinct"
+         }
+        ]
+       ],
+       "tags": [
+        {
+         "condition": "AND",
+         "key": "Device",
+         "operator": "=~",
+         "value": "/^$Device$/"
+        },
+        {
+         "condition": "AND",
+         "key": "model",
+         "operator": "=",
+         "value": "2"
+        }
+       ],
+       "tz": "$TimeZone"
+      }
+     ],
+     "title": "Why: body age (years per factor)",
+     "type": "bargauge"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "description": "Last known values (no scale connected \u2014 sourced from your profile).",
+     "fieldConfig": {
+      "defaults": {
+       "decimals": 1,
+       "mappings": [],
+       "thresholds": {
+        "mode": "absolute",
+        "steps": [
+         {
+          "color": "text"
+         }
+        ]
+       },
+       "unit": "none"
+      },
+      "overrides": [
+       {
+        "matcher": {
+         "id": "byName",
+         "options": "Weight"
+        },
+        "properties": [
+         {
+          "id": "unit",
+          "value": "kg"
+         }
+        ]
+       }
+      ]
+     },
+     "gridPos": {
+      "x": 12,
+      "y": 145,
+      "w": 12,
+      "h": 7
+     },
+     "id": 212,
+     "options": {
+      "colorMode": "value",
+      "graphMode": "none",
+      "reduceOptions": {
+       "calcs": [
+        "lastNotNull"
+       ]
+      },
+      "textMode": "auto"
+     },
+     "targets": [
+      {
+       "alias": "Weight",
+       "datasource": {
+        "type": "influxdb",
+        "uid": "health-stats-influx"
+       },
+       "groupBy": [
+        {
+         "params": [
+          "$__interval"
+         ],
+         "type": "time"
+        },
+        {
+         "params": [
+          "null"
+         ],
+         "type": "fill"
+        }
+       ],
+       "measurement": "weight",
+       "orderByTime": "ASC",
+       "policy": "default",
+       "refId": "A",
+       "resultFormat": "time_series",
+       "select": [
+        [
+         {
+          "params": [
+           "value"
+          ],
+          "type": "field"
+         },
+         {
+          "params": [],
+          "type": "distinct"
+         }
+        ]
+       ],
+       "tags": [
+        {
+         "condition": "AND",
+         "key": "Device",
+         "operator": "=~",
+         "value": "/^$Device$/"
+        }
+       ],
+       "tz": "$TimeZone"
+      },
+      {
+       "alias": "BMI",
+       "datasource": {
+        "type": "influxdb",
+        "uid": "health-stats-influx"
+       },
+       "groupBy": [
+        {
+         "params": [
+          "$__interval"
+         ],
+         "type": "time"
+        },
+        {
+         "params": [
+          "null"
+         ],
+         "type": "fill"
+        }
+       ],
+       "measurement": "bmi",
+       "orderByTime": "ASC",
+       "policy": "default",
+       "refId": "B",
+       "resultFormat": "time_series",
+       "select": [
+        [
+         {
+          "params": [
+           "value"
+          ],
+          "type": "field"
+         },
+         {
+          "params": [],
+          "type": "distinct"
+         }
+        ]
+       ],
+       "tags": [
+        {
+         "condition": "AND",
+         "key": "Device",
+         "operator": "=~",
+         "value": "/^$Device$/"
+        }
+       ],
+       "tz": "$TimeZone"
+      }
+     ],
+     "title": "Body",
+     "type": "stat"
+    }
+   ]
   }
  ],
  "refresh": "5m",
@@ -7900,32 +8603,58 @@
  "templating": {
   "list": [
    {
-    "current": {
-     "text": "Europe/Budapest",
-     "value": "Europe/Budapest"
+    "name": "Device",
+    "label": "Device",
+    "type": "query",
+    "datasource": {
+     "type": "influxdb",
+     "uid": "health-stats-influx"
     },
-    "description": "Determines the time zone for grouping by day",
+    "query": "SHOW TAG VALUES FROM \"HeartRate_Intraday\" WITH KEY = \"Device\"",
+    "refresh": 1,
+    "multi": false,
+    "includeAll": false,
+    "sort": 1,
+    "current": {},
+    "options": []
+   },
+   {
+    "current": {
+     "text": "Europe/Madrid",
+     "value": "Europe/Madrid"
+    },
+    "description": "Use the same zone as LOCAL_TZ. Derived scores use LOCAL_TZ calendar days.",
     "includeAll": false,
     "label": "Time Zone",
     "name": "TimeZone",
     "options": [
      {
-      "selected": false,
-      "text": "America/Toronto",
-      "value": "America/Toronto"
+      "text": "UTC",
+      "value": "UTC",
+      "selected": false
      },
      {
-      "selected": false,
-      "text": "Asia/Kolkata",
-      "value": "Asia/Kolkata"
+      "text": "Europe/Madrid",
+      "value": "Europe/Madrid",
+      "selected": true
      },
      {
-      "selected": true,
       "text": "Europe/Budapest",
-      "value": "Europe/Budapest"
+      "value": "Europe/Budapest",
+      "selected": false
+     },
+     {
+      "text": "America/Toronto",
+      "value": "America/Toronto",
+      "selected": false
+     },
+     {
+      "text": "Asia/Kolkata",
+      "value": "Asia/Kolkata",
+      "selected": false
      }
     ],
-    "query": "America/Toronto, Asia/Kolkata, Europe/Budapest",
+    "query": "UTC, Europe/Madrid, Europe/Budapest, America/Toronto, Asia/Kolkata",
     "type": "custom"
    }
   ]
@@ -7936,8 +8665,8 @@
  },
  "timepicker": {},
  "timezone": "browser",
- "title": "Fitbit Stats",
+ "title": "Local Health \u00b7 Daily overview",
  "uid": "_cl7FMC4z",
- "version": 13,
+ "version": 14,
  "weekStart": ""
 }

@@ -14,6 +14,8 @@ RUN python -m pip install -r requirements.txt
 WORKDIR /app
 COPY ./Fitbit_Fetch.py /app
 COPY ./compute_metrics.py /app
+COPY ./NOTICE /app/NOTICE
+COPY ./licenses /app/licenses
 COPY ./setup_app.py /app
 COPY ./requirements.txt /app
 

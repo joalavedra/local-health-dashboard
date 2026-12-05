@@ -1,0 +1,103 @@
+"""Run against an isolated InfluxDB 1.x: HEALTH_TEST_INFLUX_URL=http://localhost:18086.
+
+Each test owns a temporary database. No Google account or health data is used.
+"""
+import contextlib
+import io
+import json
+from pathlib import Path
+import os
+import unittest
+import uuid
+import urllib.error
+from datetime import datetime, timedelta
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+import compute_metrics as metrics
+
+
+@unittest.skipUnless(os.environ.get('HEALTH_TEST_INFLUX_URL'), 'requires an isolated InfluxDB 1.x')
+class InfluxIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.scope = contextlib.ExitStack()
+        self.addCleanup(self.scope.close)
+        for name, value in {'INFLUX': os.environ['HEALTH_TEST_INFLUX_URL'],
+                            'DB': 'verify_' + uuid.uuid4().hex, 'DEVICE': 'Test_Tracker',
+                            'LOCAL_TZ': 'Europe/Madrid'}.items():
+            self.scope.enter_context(patch.object(metrics, name, value))
+        metrics.query(f'CREATE DATABASE "{metrics.DB}"')
+        self.addCleanup(lambda: metrics.query(f'DROP DATABASE "{metrics.DB}"'))
+
+    def test_end_to_end_scoring_missing_data_and_repeatability(self):
+        today = datetime.now(ZoneInfo(metrics.LOCAL_TZ)).replace(hour=0, minute=0, second=0, microsecond=0)
+        lines = []
+        for i in range(32):
+            day = today - timedelta(days=31-i)
+            ts = int(day.timestamp())
+            if i < 31:
+                lines.append(f'HRV,Device=Test_Tracker dailyRmssd=50 {ts}')
+            lines.extend([f'RestingHR,Device=Test_Tracker value=60 {ts}',
+                          f'BreathingRate,Device=Test_Tracker value=14 {ts}',
+                          f'Skin\\ Temperature\\ Variation,Device=Test_Tracker RelativeValue=0 {ts}',
+                          f'Total\\ Steps,Device=Test_Tracker value=8000 {ts}',
+                          # Prior evening's main sleep wakes on this day.
+                          f'Sleep\\ Summary,Device=Test_Tracker,isMainSleep=True minutesAsleep={240 if i==31 else 450},minutesInBed=480 {ts-3600}',
+                          f'HRV,Device=Other_Tracker dailyRmssd=999 {ts}',
+                          # Old scoring model must be ignored.
+                          f'Strain,Device=Test_Tracker value=21 {ts}'])
+            for minute in range(120):
+                lines.append(f'HeartRate_Intraday,Device=Test_Tracker value=140 {ts+minute*60}')
+        metrics.write_points(lines)
+        with contextlib.redirect_stdout(io.StringIO()):
+            metrics.main()
+        latest = metrics.query(metrics.read_query('DailyStatus', 'recovery, sleep_hours', '', 'ORDER BY time DESC LIMIT 1'))
+        self.assertEqual(latest[0]['values'][0][1:], [-1, 4])
+        drivers = metrics.query(metrics.read_query('RecoveryDriver', 'last(points)', suffix='GROUP BY factor'))
+        self.assertEqual([s['values'][0][1] for s in drivers], [-999] * 4)
+        self.assertEqual(set(metrics.daily('HRV', 'dailyRmssd').values()), {50})
+        quality = metrics.query(metrics.read_query('MetricQuality', 'hrv_nights, hr_minutes, sleep_nights', '', 'ORDER BY time DESC LIMIT 1'))
+        self.assertEqual(quality[0]['values'][0][1:], [30, 120, 14])
+        self.assertEqual(list(metrics.daily('IllnessScore', 'level').values())[-1], 0)
+        strain = metrics.daily('Strain', 'value')
+        self.assertTrue(strain)
+        self.assertTrue(all(0 <= s <= 21 for s in strain.values()))
+        # Execute the dashboard's active raw queries against the same real database.
+        dashboard = json.loads((Path(__file__).resolve().parents[1] /
+                                'provisioning/dashboards/health-stats.json').read_text())
+        def panels(items):
+            for panel in items:
+                yield panel
+                yield from panels(panel.get('panels', []))
+        for panel in panels(dashboard['panels']):
+            for target in panel.get('targets', []):
+                if target.get('rawQuery'):
+                    q = target['query'].replace('$Device', 'Test_Tracker').replace('$TimeZone', 'Europe/Madrid')
+                    q = q.replace('$timeFilter', 'time > now() - 40d')
+                    q = q.replace('${__from:date:iso}', (today - timedelta(days=32)).isoformat())
+                    q = q.replace('${__to:date:iso}', (today + timedelta(days=1)).isoformat())
+                    q = q.replace('$__interval', '1d')
+                    with self.subTest(panel=panel['title'], ref=target['refId']):
+                        metrics.query(q)
+        before = metrics.query(metrics.read_query('Recovery', 'count(value)'))
+        with contextlib.redirect_stdout(io.StringIO()):
+            metrics.main()
+        self.assertEqual(before, metrics.query(metrics.read_query('Recovery', 'count(value)')))
+        # A newly synced HRV replaces the explicit unknown with a current score.
+        metrics.write_points([f'HRV,Device=Test_Tracker dailyRmssd=50 {int(today.timestamp())}'])
+        with contextlib.redirect_stdout(io.StringIO()):
+            metrics.main()
+        status = metrics.query(metrics.read_query('DailyStatus', 'recovery', '', 'ORDER BY time DESC LIMIT 1'))
+        self.assertGreater(status[0]['values'][0][1], 0)
+        # The four-hour night reduces recovery compared with the full prior night.
+        recs = list(metrics.daily('Recovery', 'value').values())
+        self.assertLess(recs[-1], recs[-2])
+
+    def test_empty_database_is_a_valid_cold_start(self):
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            metrics.main()
+        self.assertIn('Wrote 0 points', output.getvalue())
+
+    def test_query_errors_are_not_silently_reported_as_no_data(self):
+        with self.assertRaises((RuntimeError, urllib.error.HTTPError)):
+            metrics.query('SELECT broken(')
