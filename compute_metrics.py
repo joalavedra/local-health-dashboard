@@ -37,13 +37,17 @@ from datetime import date, datetime, timedelta
 from statistics import median
 from zoneinfo import ZoneInfo
 
+from health_insights import SleepNight
+from insight_series import insight_points
+
 INFLUX = os.environ.get("INFLUX_URL") or "http://localhost:8086"
 DB = "FitbitHealthStats"
 DEVICE = os.environ.get("DEVICENAME") or "Fitbit_Air"
 METRIC_MODEL = "2"
 DERIVED_MEASUREMENTS = {"Recovery", "Strain", "IllnessScore", "VitalBand", "SleepDebt",
                         "FitnessAge", "RecoveryForecast", "Vitality", "Circadian",
-                        "RecoveryDriver", "VitalityDriver", "Insight", "MetricQuality", "DailyStatus"}
+                        "RecoveryDriver", "VitalityDriver", "Insight", "MetricQuality", "DailyStatus",
+                        "SleepBreakdown", "SleepRead", "PersonalPattern", "PersonalPatternPair"}
 
 # Recovery weights / logistic (recovery.py)
 W_HRV, W_RHR, W_RESP, W_SLEEP = 0.60, 0.20, 0.05, 0.15
@@ -164,34 +168,43 @@ def daily(measurement: str, field: str) -> dict[str, float]:
     return out
 
 
-def sleep_by_day() -> tuple[dict[str, float], dict[str, tuple[float, float]]]:
-    """Assign main sleep to its wake date, including old start-stamped records.
-
-    Keep the longest valid session if a device marks two sessions as main sleep.
-    Epoch arithmetic preserves elapsed duration across daylight-saving changes.
-    """
-    rows = query(read_query("Sleep Summary", '"minutesAsleep", "minutesInBed"',
+def sleep_by_day() -> dict[str, SleepNight]:
+    """One validated main sleep per local wake date, preserving unknown stages."""
+    rows = query(read_query("Sleep Summary", '"minutesAsleep", "minutesInBed", "minutesDeep", "minutesREM", "hasDetailedStages"',
                             "\"isMainSleep\" = 'True'", "ORDER BY time ASC"))
-    sessions: dict[str, tuple[float, float, float, float]] = {}
+    sessions: dict[str, SleepNight] = {}
     for series in rows:
-        for ts, asleep, inbed in series["values"]:
+        for row in series["values"]:
+            values = dict(zip(series["columns"], row))
+            asleep, inbed = values.get("minutesAsleep"), values.get("minutesInBed")
             if asleep is None or inbed is None:
                 continue
             asleep, inbed = float(asleep), float(inbed)
             if not (0 < asleep <= inbed <= 1440):
                 continue
-            start = local_time(ts)
+            stages = []
+            for field in ("minutesDeep", "minutesREM"):
+                value = values.get(field)
+                stages.append(float(value) if value is not None and 0 <= float(value) <= asleep else None)
+            deep, rem = stages
+            if deep is not None and rem is not None and deep + rem > asleep + 2:
+                deep = rem = None
+            detailed = values.get("hasDetailedStages")
+            if detailed is False or (detailed is None and deep == 0 and rem == 0):
+                deep = rem = None
+            start = local_time(values["time"])
             end = datetime.fromtimestamp(start.timestamp() + inbed * 60, ZoneInfo(LOCAL_TZ))
             day = end.date().isoformat()
-            if day not in sessions or inbed > sessions[day][1]:
-                sessions[day] = (asleep, inbed, start.hour + start.minute / 60,
-                                 end.hour + end.minute / 60)
-    return ({d: s[0] for d, s in sessions.items()},
-            {d: (s[2], s[3]) for d, s in sessions.items()})
+            if day not in sessions or inbed > sessions[day].inbed_min:
+                sessions[day] = SleepNight(asleep, inbed, start.hour + start.minute / 60,
+                                           end.hour + end.minute / 60, deep, rem)
+    return sessions
 
 
 def hr_by_day(days_back: int) -> dict[str, list[tuple[int, int]]]:
-    rows = query(read_query("HeartRate_Intraday", '"value"', f"time > now() - {days_back}d"))
+    first_day = datetime.now(ZoneInfo(LOCAL_TZ)).date() - timedelta(days=days_back)
+    start = datetime.combine(first_day, datetime.min.time(), ZoneInfo(LOCAL_TZ)).isoformat()
+    rows = query(read_query("HeartRate_Intraday", '"value"', f"time >= '{start}'"))
     out: dict[str, list[tuple[int, int]]] = defaultdict(list)
     for s in rows:
         for ts, val in s["values"]:
@@ -219,7 +232,7 @@ def hourly_activity(days_back: int = 45) -> dict[str, list[tuple[float, float]]]
 
 
 def sleep_window_hours(days_back: int = 45) -> dict[str, tuple[float, float]]:
-    _, windows = sleep_by_day()
+    windows = {d: (n.bedtime_h, n.wake_h) for d, n in sleep_by_day().items()}
     cutoff = (datetime.now(ZoneInfo(LOCAL_TZ)).date() - timedelta(days=days_back)).isoformat()
     return {d: w for d, w in windows.items() if d >= cutoff}
 
@@ -589,7 +602,9 @@ def main(hr_days_back: int = 21) -> None:
     resp = daily("BreathingRate", "value")
     skin = daily("Skin Temperature Variation", "RelativeValue")
     steps_d = daily("Total Steps", "value")
-    asleep, sleep_windows = sleep_by_day()
+    nights = sleep_by_day()
+    asleep = {d: n.asleep_min for d, n in nights.items()}
+    sleep_windows = {d: (n.bedtime_h, n.wake_h) for d, n in nights.items()}
     hr_days = hr_by_day(days_back=hr_days_back)
     debt = sleep_debt(sorted(asleep.items()))
     activity = hourly_activity()
@@ -605,6 +620,8 @@ def main(hr_days_back: int = 21) -> None:
     # Strain beyond the 21-day intraday window comes from what earlier runs wrote;
     # fresh in-loop values overwrite. Recoveries accumulate in-loop for the forecast.
     strain_by_day = daily("Strain", "value")
+    hr_coverage = daily("MetricQuality", "hr_minutes")
+    hr_cutoff = (date.fromisoformat(today) - timedelta(days=hr_days_back)).isoformat()
     rec_by_day: dict[str, float] = {}
 
     def recent2(vals: dict[str, float], i: int):
@@ -627,6 +644,8 @@ def main(hr_days_back: int = 21) -> None:
             rec_by_day[d] = rec
         if st is not None:
             strain_by_day[d] = st
+        elif d >= hr_cutoff:
+            strain_by_day.pop(d, None)
 
         # Illness windows per IllnessSignalEngine: recent = last 2 days, baseline = the
         # ~28 days ending 3 days ago (so the anomaly can't contaminate its own baseline).
@@ -689,7 +708,9 @@ def main(hr_days_back: int = 21) -> None:
                 tmin, acro, off, conf, ramp = circ
                 lines.append(f"Circadian,Device={dev} acrophase_h={acro:.2f},temp_min_h={tmin:.2f},"
                              f"offset_min={off},rel_amplitude={ramp:.3f},confidence={conf} {ts}")
-        hr_minutes = math.fsum(m for _, m in hr_intervals(hr_days.get(d, [])))
+        hr_minutes = (math.fsum(m for _, m in hr_intervals(hr_days.get(d, [])))
+                      if d >= hr_cutoff else hr_coverage.get(d, 0.0))
+        hr_coverage[d] = hr_minutes
         sleep_nights = sum(x in asleep for x in fortnight)
         trusted_signals = sum(recents[k] is not None and b is not None and b[2] >= MIN_NIGHTS_TRUST
                               for k, b in bases.items())
@@ -736,6 +757,9 @@ def main(hr_days_back: int = 21) -> None:
         lines.append(f'Insight,Device={dev} text="{esc}" {ts}')
         print("insight:", text)
 
+    lines.extend(insight_points(days=days or [today], nights=nights, hrv=hrv, rhr=rhr,
+                                strains=strain_by_day, hr_coverage=hr_coverage,
+                                need_min=SLEEP_NEED_MIN, timezone_name=LOCAL_TZ, tags=f"Device={dev}"))
     if lines:
         write_points(lines)
     print(f"Wrote {len(lines)} points for {len(summary)} days.")

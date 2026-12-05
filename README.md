@@ -16,6 +16,14 @@ behind those scores. Experimental age and forecast cards live in a collapsed row
 
 The overview screenshot uses synthetic data. The history screenshot below shows the previous layout.
 
+<details><summary>Sleep breakdown and personal patterns (synthetic data)</summary>
+
+![Sleep breakdown](docs/screenshots/sleep-breakdown.png)
+
+![Personal patterns](docs/screenshots/personal-patterns.png)
+
+</details>
+
 <details><summary>History & Algorithms section</summary>
 
 ![History](docs/screenshots/history.png)
@@ -48,6 +56,11 @@ The overview screenshot uses synthetic data. The history screenshot below shows 
   `MOVING_AVERAGE(...)` query.
 - **Sleep debt** — a signed balance against your configured sleep target over 14 calendar days.
   Missing nights are excluded and coverage is displayed.
+- **Sleep breakdown** — duration versus your target, efficiency, estimated deep/REM,
+  and bedtime/wake variability across recorded nights. Missing stages stay unknown.
+- **Personal patterns** — explore how sleep duration and prior-day strain relate to
+  HRV and resting HR. Shows paired-day counts, uncertainty ranges, and scatter plots.
+  Estimates need 30 pairs across six weeks; training days need 16 recorded HR hours.
 - **Experimental comparisons** — Fitness Age, Body Age, Vitality, and reconstructed
   next-day recovery estimates. These are exploratory adaptations with no validated
   individual accuracy interval. Forecast bands show heuristic spread.
@@ -137,7 +150,7 @@ The corrected metrics use `model=2`; old scores remain stored but are hidden by 
 updated dashboard. Rebuild the scorer with `docker compose up -d --build`. Recovery
 and sleep history are recomputed from stored daily records. Strain normally
 recomputes the last 21 days. See [metric versions](docs/metrics.md#device-time-and-version)
-for a longer rebuild and [verification commands](docs/verification.md) for the tests.
+for a longer rebuild, including the history needed by personal patterns, and [verification commands](docs/verification.md) for the tests.
 
 ## Backup
 

@@ -96,8 +96,70 @@ class InfluxIntegrationTests(unittest.TestCase):
     def test_empty_database_is_a_valid_cold_start(self):
         with contextlib.redirect_stdout(io.StringIO()) as output:
             metrics.main()
-        self.assertIn('Wrote 0 points', output.getvalue())
+        self.assertEqual(metrics.daily('Recovery', 'value'), {})
+        rows = metrics.query(metrics.read_query('PersonalPattern', 'estimated, paired_days'))
+        self.assertEqual(len(rows[0]['values']), 4)
+        self.assertTrue(all(row[1:] == [0, 0] for row in rows[0]['values']))
 
     def test_query_errors_are_not_silently_reported_as_no_data(self):
         with self.assertRaises((RuntimeError, urllib.error.HTTPError)):
             metrics.query('SELECT broken(')
+
+    def test_sleep_details_and_personal_patterns_round_trip_and_clear_corrected_data(self):
+        today = datetime.now(ZoneInfo(metrics.LOCAL_TZ)).replace(hour=0, minute=0, second=0, microsecond=0)
+        lines = []
+        for i in range(100):
+            ts = int((today - timedelta(days=99-i)).timestamp())
+            slept = 360 + (i * 13 % 120)
+            hrv = 50 + (slept / 60 - 7) * 5 + (i % 3) * 0.1
+            lines.extend([
+                f'HRV,Device=Test_Tracker dailyRmssd={hrv} {ts}',
+                f'RestingHR,Device=Test_Tracker value={60 + i % 4} {ts}',
+                f'Sleep\\ Summary,Device=Test_Tracker,isMainSleep=True minutesAsleep={slept},minutesInBed=480,minutesDeep=60,minutesREM=90 {ts-3600}',
+                f'Strain,Device=Test_Tracker,model=2 value={8 + i % 9} {ts}',
+                f'MetricQuality,Device=Test_Tracker,model=2 hr_minutes=1200 {ts}',
+            ])
+        metrics.write_points(lines)
+        with contextlib.redirect_stdout(io.StringIO()):
+            metrics.main()
+        breakdown = metrics.query(metrics.read_query('SleepBreakdown', 'deep_min, rem_min', suffix='ORDER BY time DESC LIMIT 1'))
+        self.assertEqual(breakdown[0]['values'][0][1:], [60, 90])
+        pattern = metrics.query(metrics.read_query('PersonalPattern', 'estimated, paired_days, slope',
+                                                  "relationship = 'sleep_hrv'", 'ORDER BY time DESC LIMIT 1'))
+        self.assertEqual(pattern[0]['values'][0][1], 1)
+        self.assertEqual(pattern[0]['values'][0][2], 90)
+        self.assertGreater(pattern[0]['values'][0][3], 0)
+        # Recomputing a short HR window must not erase older saved coverage.
+        earlier = (today - timedelta(days=60)).date().isoformat()
+        self.assertEqual(metrics.daily('MetricQuality', 'hr_minutes')[earlier], 1200)
+        strain_pattern = metrics.query(metrics.read_query('PersonalPattern', 'paired_days',
+                                                          "relationship = 'strain_hrv'", 'ORDER BY time DESC LIMIT 1'))
+        self.assertGreater(strain_pattern[0]['values'][0][1], 30)
+        # A corrected source can remove variation; yesterday's numeric estimate must disappear.
+        corrections = []
+        for i in range(100):
+            ts = int((today - timedelta(days=99-i)).timestamp())
+            corrections.append(f'Sleep\\ Summary,Device=Test_Tracker,isMainSleep=True minutesAsleep=420 {ts-3600}')
+        metrics.write_points(corrections)
+        # Delete one session entirely, rather than filling it with zero sleep.
+        removed = today - timedelta(days=5)
+        metrics.query(f'DELETE FROM "Sleep Summary" WHERE "Device" = \'Test_Tracker\' AND time = {int(removed.timestamp()-3600)}s')
+        with contextlib.redirect_stdout(io.StringIO()):
+            metrics.main()
+        pattern = metrics.query(metrics.read_query('PersonalPattern', 'estimated, slope',
+                                                  "relationship = 'sleep_hrv'", 'ORDER BY time DESC LIMIT 1'))
+        self.assertEqual(pattern[0]['values'][0][1:], [0, -999])
+        pair = metrics.query(metrics.read_query('PersonalPatternPair', 'eligible',
+                                               f"relationship = 'sleep_hrv' AND time = {int(removed.timestamp())}s"))
+        self.assertEqual(pair[0]['values'][0][1], 0)
+
+    def test_hr_recompute_window_keeps_the_full_first_calendar_day(self):
+        with patch.object(metrics, 'LOCAL_TZ', 'UTC'):
+            first = (datetime.now(ZoneInfo('UTC')).replace(hour=0, minute=0, second=0, microsecond=0)
+                     - timedelta(days=21))
+            ts = int(first.timestamp())
+            metrics.write_points([f'HeartRate_Intraday,Device=Test_Tracker value=120 {ts + minute*60}'
+                                  for minute in range(1440)])
+            readings = metrics.hr_by_day(21)[first.date().isoformat()]
+            self.assertEqual(len(readings), 1440)
+            self.assertEqual(readings[0][0], ts)

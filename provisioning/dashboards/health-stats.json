@@ -1310,12 +1310,875 @@
    }
   },
   {
+   "id": 235,
+   "title": "Sleep \u00b7 what made the night different",
+   "type": "row",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 27,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 236,
+   "title": "Your sleep breakdown",
+   "type": "stat",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "Components of the main sleep ending on the displayed local wake date.",
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 24,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "table",
+     "query": "SELECT last(\"text\") FROM \"SleepRead\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter "
+    }
+   ],
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^last$/"
+    },
+    "justifyMode": "left",
+    "text": {
+     "valueSize": 16
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "unit": "none",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Unavailable",
+         "color": "text"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 237,
+   "title": "Sleep duration versus your target",
+   "type": "stat",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "100% means your configured sleep target was met. Extra sleep does not increase this percentage.",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"duration_pct\") FROM \"SleepBreakdown\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ",
+     "alias": "Target met"
+    }
+   ],
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "unit": "percent",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Unavailable",
+         "color": "text"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 238,
+   "title": "Sleep efficiency",
+   "type": "stat",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "Efficiency describes time in bed. A short efficient night can still miss your duration target.",
+   "gridPos": {
+    "x": 6,
+    "y": 32,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"efficiency_pct\") FROM \"SleepBreakdown\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ",
+     "alias": "Asleep / time in bed"
+    }
+   ],
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "unit": "percent",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Unavailable",
+         "color": "text"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 239,
+   "title": "Device-estimated sleep stages",
+   "type": "stat",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "Fitbit stage estimates. Unknown stages remain unavailable; a recorded zero is displayed as zero.",
+   "gridPos": {
+    "x": 12,
+    "y": 32,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"deep_min\") FROM \"SleepBreakdown\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ",
+     "alias": "Deep"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "B",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"rem_min\") FROM \"SleepBreakdown\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ",
+     "alias": "REM"
+    }
+   ],
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "unit": "suffix: min",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Unavailable",
+         "color": "text"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 240,
+   "title": "Estimated deep + REM share",
+   "type": "stat",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "Deep plus REM divided by time asleep. Consumer stage estimates do not establish how restored you are. No healthy/unhealthy cutoff is applied.",
+   "gridPos": {
+    "x": 18,
+    "y": 32,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"restorative_pct\") FROM \"SleepBreakdown\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ",
+     "alias": "Share of time asleep"
+    }
+   ],
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "unit": "percent",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Unavailable",
+         "color": "text"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 241,
+   "title": "Schedule variability \u00b7 14 calendar nights",
+   "type": "stat",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "Circular clock-time standard deviation. Smaller means a steadier schedule. Requires 7 valid main sleeps; midnight wrapping is handled.",
+   "gridPos": {
+    "x": 0,
+    "y": 37,
+    "w": 12,
+    "h": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"bedtime_sd_min\") FROM \"SleepBreakdown\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ",
+     "alias": "Bedtime variability"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "B",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"wake_sd_min\") FROM \"SleepBreakdown\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ",
+     "alias": "Wake-time variability"
+    },
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "C",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"schedule_nights\") FROM \"SleepBreakdown\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ",
+     "alias": "Nights recorded / 14"
+    }
+   ],
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "unit": "none",
+     "noValue": "No recent data",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "-1": {
+         "text": "Unavailable",
+         "color": "text"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Bedtime variability"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "m"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Wake-time variability"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "m"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 242,
+   "title": "How to read the sleep components",
+   "type": "text",
+   "options": {
+    "mode": "markdown",
+    "content": "**Duration and efficiency answer different questions.** Duration compares sleep with your personal target. Efficiency measures how much of your time in bed was spent asleep.\n\n**Stages are device estimates.** Deep/REM values stay unknown when they are absent or inconsistent.\n\n**Schedule variability is measured in minutes.** It uses up to 14 calendar nights and needs at least 7. These components explain sleep separately; recovery uses the duration term."
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 37,
+    "w": 12,
+    "h": 5
+   }
+  },
+  {
+   "id": 244,
+   "title": "Personal patterns \u00b7 associations in your recorded days",
+   "type": "row",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 42,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 245,
+   "title": "What these patterns can tell you",
+   "type": "text",
+   "options": {
+    "mode": "markdown",
+    "content": "Sleep is paired with **HRV or resting HR from the same wake date**. Strain is paired with **the next calendar day** and needs at least 16 recorded HR hours on the activity day. Outcomes are compared with their prior 14-day median.\n\nEstimates need **30 paired days across 6 calendar weeks**, enough variation, and 7 prior outcome readings. The range is an approximate **95% weekly-block bootstrap interval**. A range spanning zero has uncertain direction. These are exploratory associations; other factors may explain them."
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 43,
+    "w": 24,
+    "h": 4
+   }
+  },
+  {
+   "id": 246,
+   "title": "Your patterns \u00b7 last 90 calendar days",
+   "type": "table",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "Four preselected relationships, not a search for the strongest result. Per-unit slopes and approximate weekly-bootstrap intervals are shown only with enough data. No p-values or causal claims.",
+   "gridPos": {
+    "x": 0,
+    "y": 47,
+    "w": 24,
+    "h": 9
+   },
+   "timeFrom": "36h",
+   "hideTimeOverride": true,
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "table",
+     "query": "SELECT \"pattern\" AS \"Pattern\", \"paired_days\" AS \"Paired days\", \"weeks\" AS \"Weeks\", \"effect\" AS \"Association per unit\", \"interval\" AS \"95% range\", \"read\" AS \"Read\" FROM \"PersonalPattern\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter ORDER BY time DESC LIMIT 4"
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "lg",
+    "footer": {
+     "show": false
+    },
+    "sortBy": [
+     {
+      "displayName": "Pattern",
+      "desc": false
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "indexByName": {
+       "Pattern": 0,
+       "Paired days": 1,
+       "Weeks": 2,
+       "95% range": 4,
+       "Read": 5,
+       "Association per unit": 3
+      }
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "custom": {
+      "cellOptions": {
+       "type": "auto"
+      },
+      "align": "left",
+      "filterable": false
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Pattern"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 260
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Paired days"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Weeks"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Association per unit"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 240
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "95% range"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 160
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 247,
+   "title": "Sleep duration & waking HRV",
+   "type": "xychart",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "One dot per eligible recorded day. Y is morning HRV minus its prior 14-day median, in ms. Dots can be inspected before enough history exists for an estimate. No regression line or causal claim.",
+   "gridPos": {
+    "x": 0,
+    "y": 56,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "table",
+     "query": "SELECT \"predictor\" AS \"Sleep (h)\", \"outcome_delta\" AS \"HRV deviation (ms)\", \"eligible\" AS \"Eligible\" FROM \"PersonalPatternPair\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter AND \"relationship\" = 'sleep_hrv' "
+    }
+   ],
+   "timeFrom": "90d",
+   "hideTimeOverride": true,
+   "options": {
+    "mapping": "auto",
+    "series": [
+     {}
+    ],
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "custom": {
+      "show": "points",
+      "pointSize": {
+       "fixed": 6
+      },
+      "fillOpacity": 65,
+      "axisBorderShow": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Sleep (h)"
+      },
+      "properties": [
+       {
+        "id": "custom.axisLabel",
+        "value": "Sleep (h)"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "HRV deviation (ms)"
+      },
+      "properties": [
+       {
+        "id": "custom.axisLabel",
+        "value": "HRV deviation (ms)"
+       }
+      ]
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "filterByValue",
+     "options": {
+      "type": "include",
+      "match": "all",
+      "filters": [
+       {
+        "fieldName": "Eligible",
+        "config": {
+         "id": "equal",
+         "options": {
+          "value": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Eligible": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 248,
+   "title": "Prior-day strain & next-morning HRV",
+   "type": "xychart",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "health-stats-influx"
+   },
+   "description": "One dot per eligible recorded day. Y is morning HRV minus its prior 14-day median, in ms. Dots can be inspected before enough history exists for an estimate. No regression line or causal claim.",
+   "gridPos": {
+    "x": 12,
+    "y": 56,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "influxdb",
+      "uid": "health-stats-influx"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "table",
+     "query": "SELECT \"predictor\" AS \"Recorded strain\", \"outcome_delta\" AS \"HRV deviation (ms)\", \"eligible\" AS \"Eligible\" FROM \"PersonalPatternPair\" WHERE \"Device\" =~ /^$Device$/ AND \"model\" = '2' AND $timeFilter AND \"relationship\" = 'strain_hrv' "
+    }
+   ],
+   "timeFrom": "90d",
+   "hideTimeOverride": true,
+   "options": {
+    "mapping": "auto",
+    "series": [
+     {}
+    ],
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     },
+     "custom": {
+      "show": "points",
+      "pointSize": {
+       "fixed": 6
+      },
+      "fillOpacity": 65,
+      "axisBorderShow": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Recorded strain"
+      },
+      "properties": [
+       {
+        "id": "custom.axisLabel",
+        "value": "Recorded strain"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "HRV deviation (ms)"
+      },
+      "properties": [
+       {
+        "id": "custom.axisLabel",
+        "value": "HRV deviation (ms)"
+       }
+      ]
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "filterByValue",
+     "options": {
+      "type": "include",
+      "match": "all",
+      "filters": [
+       {
+        "fieldName": "Eligible",
+        "config": {
+         "id": "equal",
+         "options": {
+          "value": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Eligible": true
+      }
+     }
+    }
+   ]
+  },
+  {
    "collapsed": false,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 27
+    "y": 65
    },
    "id": 220,
    "panels": [],
@@ -1399,7 +2262,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 28
+    "y": 66
    },
    "id": 66,
    "options": {
@@ -1616,7 +2479,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 28
+    "y": 66
    },
    "hideTimeOverride": true,
    "id": 39,
@@ -1774,7 +2637,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 36
+    "y": 74
    },
    "id": 75,
    "options": {
@@ -2039,7 +2902,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 36
+    "y": 74
    },
    "hideTimeOverride": true,
    "id": 36,
@@ -2189,7 +3052,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 36
+    "y": 74
    },
    "hideTimeOverride": true,
    "id": 67,
@@ -2384,7 +3247,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 44
+    "y": 82
    },
    "id": 90,
    "options": {
@@ -2608,7 +3471,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 44
+    "y": 82
    },
    "id": 15,
    "options": {
@@ -2797,7 +3660,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 52
+    "y": 90
    },
    "id": 221,
    "panels": [],
@@ -2931,7 +3794,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 53
+    "y": 91
    },
    "id": 202,
    "options": {
@@ -3154,7 +4017,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 53
+    "y": 91
    },
    "id": 204,
    "options": {
@@ -3297,7 +4160,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 53
+    "y": 91
    },
    "id": 207,
    "options": {
@@ -3406,7 +4269,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 61
+    "y": 99
    },
    "id": 213,
    "options": {
@@ -3599,7 +4462,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 61
+    "y": 99
    },
    "id": 214,
    "options": {
@@ -3793,7 +4656,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 61
+    "y": 99
    },
    "id": 208,
    "options": {
@@ -4105,7 +4968,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 69
+    "y": 107
    },
    "id": 32,
    "options": {
@@ -4589,7 +5452,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 69
+    "y": 107
    },
    "id": 35,
    "options": {
@@ -4839,7 +5702,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 69
+    "y": 107
    },
    "id": 215,
    "options": {
@@ -5103,7 +5966,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 77
+    "y": 115
    },
    "id": 7,
    "options": {
@@ -5372,7 +6235,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 77
+    "y": 115
    },
    "id": 5,
    "options": {
@@ -5552,7 +6415,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 77
+    "y": 115
    },
    "id": 216,
    "options": {
@@ -5750,7 +6613,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 85
+    "y": 123
    },
    "id": 228,
    "options": {
@@ -5875,7 +6738,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 85
+    "y": 123
    },
    "id": 229,
    "options": {
@@ -6056,7 +6919,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 93
+    "y": 131
    },
    "id": 44,
    "options": {
@@ -6345,7 +7208,7 @@
     "h": 8,
     "w": 8,
     "x": 8,
-    "y": 93
+    "y": 131
    },
    "id": 45,
    "options": {
@@ -6515,7 +7378,7 @@
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 93
+    "y": 131
    },
    "id": 48,
    "options": {
@@ -6809,7 +7672,7 @@
     "h": 9,
     "w": 12,
     "x": 0,
-    "y": 101
+    "y": 139
    },
    "id": 42,
    "options": {
@@ -6950,7 +7813,7 @@
     "h": 9,
     "w": 12,
     "x": 12,
-    "y": 101
+    "y": 139
    },
    "id": 29,
    "options": {
@@ -7075,7 +7938,7 @@
     "h": 9,
     "w": 12,
     "x": 0,
-    "y": 110
+    "y": 148
    },
    "id": 17,
    "options": {
@@ -7192,7 +8055,7 @@
     "h": 9,
     "w": 12,
     "x": 12,
-    "y": 110
+    "y": 148
    },
    "id": 23,
    "options": {
@@ -7279,7 +8142,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 119
+    "y": 157
    },
    "id": 222,
    "panels": [],
@@ -7363,7 +8226,7 @@
     "h": 8,
     "w": 9,
     "x": 0,
-    "y": 120
+    "y": 158
    },
    "id": 217,
    "options": {
@@ -7551,7 +8414,7 @@
     "h": 8,
     "w": 9,
     "x": 9,
-    "y": 120
+    "y": 158
    },
    "id": 218,
    "options": {
@@ -7720,7 +8583,7 @@
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 120
+    "y": 158
    },
    "id": 9,
    "options": {
@@ -7889,7 +8752,7 @@
     "h": 9,
     "w": 24,
     "x": 0,
-    "y": 128
+    "y": 166
    },
    "id": 34,
    "options": {
@@ -7944,7 +8807,7 @@
    "collapsed": true,
    "gridPos": {
     "x": 0,
-    "y": 138,
+    "y": 176,
     "w": 24,
     "h": 1
    },
@@ -7973,7 +8836,7 @@
      },
      "gridPos": {
       "x": 0,
-      "y": 139,
+      "y": 177,
       "w": 6,
       "h": 6
      },
@@ -8080,7 +8943,7 @@
      },
      "gridPos": {
       "x": 6,
-      "y": 139,
+      "y": 177,
       "w": 6,
       "h": 6
      },
@@ -8146,7 +9009,7 @@
      },
      "gridPos": {
       "x": 12,
-      "y": 139,
+      "y": 177,
       "w": 6,
       "h": 6
      },
@@ -8254,7 +9117,7 @@
      },
      "gridPos": {
       "x": 18,
-      "y": 139,
+      "y": 177,
       "w": 6,
       "h": 6
      },
@@ -8358,7 +9221,7 @@
      },
      "gridPos": {
       "x": 0,
-      "y": 145,
+      "y": 183,
       "w": 12,
       "h": 7
      },
@@ -8476,7 +9339,7 @@
      },
      "gridPos": {
       "x": 12,
-      "y": 145,
+      "y": 183,
       "w": 12,
       "h": 7
      },
@@ -8610,7 +9473,7 @@
      "type": "influxdb",
      "uid": "health-stats-influx"
     },
-    "query": "SHOW TAG VALUES FROM \"HeartRate_Intraday\" WITH KEY = \"Device\"",
+    "query": "SHOW TAG VALUES WITH KEY = \"Device\"",
     "refresh": 1,
     "multi": false,
     "includeAll": false,
@@ -8667,6 +9530,6 @@
  "timezone": "browser",
  "title": "Local Health \u00b7 Daily overview",
  "uid": "_cl7FMC4z",
- "version": 14,
+ "version": 15,
  "weekStart": ""
 }

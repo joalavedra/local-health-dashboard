@@ -35,6 +35,53 @@ Recovery uses duration relative to your configured need. Four hours asleep in fo
 
 Sleep balance sums `minutesAsleep - configured need` over 14 calendar days. Missing nights are excluded. The nights-recorded card shows the denominator. The signed balance is bookkeeping against a target, not a measurement of physiological sleep debt.
 
+## Sleep breakdown
+
+The sleep section explains each component separately. It adds no composite sleep score and does not change recovery's duration input.
+
+| Component | Calculation | Missing data |
+|---|---|---|
+| Duration target met | Time asleep divided by `SLEEP_NEED_HOURS`, capped at 100%. | Unknown when main sleep is missing. |
+| Efficiency | Time asleep divided by time in bed. | Invalid or absent sessions are excluded. |
+| Deep and REM | The device's stage totals, in minutes. | Missing or inconsistent stage totals stay unknown. |
+| Deep + REM share | Deep plus REM divided by time asleep. | Requires both stage totals. No clinical cutoff is applied. |
+| Bedtime and wake variability | Circular standard deviation of each clock time, in minutes, over 14 calendar nights. | Requires seven main sleeps and a stable circular center. |
+
+Circular statistics treat 23:54 and 00:06 as nearby times. The schedule card shows how many recorded nights support the result. A smaller standard deviation describes a steadier schedule, not necessarily a healthier one.
+
+The fetcher marks newly recorded sessions with `hasDetailedStages`. Generic asleep/awake sessions do not provide deep or REM measurements. An explicit false flag overrides old stage fields retained by InfluxDB. Legacy all-zero deep/REM totals without that flag are ambiguous and displayed as unknown. Other legacy stage totals remain device estimates. A recorded zero in a known detailed session is preserved.
+
+`SleepBreakdown` stores the numeric components and schedule count. Unavailable numeric components use `-1`, mapped to **Unavailable** by Grafana. `SleepRead` stores the explanation for the latest scored day. Consumer sleep-stage estimates do not establish how restored you are.
+
+## Personal patterns
+
+Four relationships are selected in advance:
+
+| Predictor | Outcome date | Outcomes |
+|---|---|---|
+| Main sleep duration, indexed by local wake date | The same wake date | HRV and resting HR. |
+| Recorded strain | The following calendar date | HRV and resting HR. |
+
+The provider's daily HRV and resting-HR values are used. These are associations with daily readings, not precisely timed before-and-after measurements. Missing dates are never paired with the next available observation. Recovery is excluded as an outcome because its formula already includes sleep.
+
+For each outcome day, subtract the median of the previous 14 calendar days. At least seven prior outcome readings are required. This compares readings with their recent personal level instead of correlating two long-term trends. Each relationship uses up to 90 calendar outcome dates ending on the latest scored day. Every training predictor day must have at least 960 estimated recorded HR minutes. This 16-hour gate reduces the chance of mistaking an unrecorded day for low training load; it does not prove complete coverage.
+
+An estimate requires at least 30 eligible pairs across six ISO calendar weeks. The predictor's interquartile range must be at least 0.5 hours for sleep or two points for strain. A constant outcome or insufficient variation produces no estimate.
+
+The slope describes the association per additional hour of sleep or strain point. Uncertainty uses 1,000 deterministic bootstrap resamples of whole ISO-week blocks. The middle 95% of fitted slopes is displayed as an approximate range. Whole-week sampling preserves some within-week dependence. Baseline estimates are held fixed, calendar weeks remain dependent, and missing records can bias results. The ranges are exploratory and per relationship, not simultaneous guarantees across the four comparisons. There are no p-values, significance labels, automatic lag searches, or causal claims.
+
+A range spanning zero has uncertain direction. A range excluding zero still cannot establish that sleep or training caused the outcome. Illness, work schedules, travel, and other factors may explain the association.
+
+`PersonalPattern` stores counts, the formatted association and range, and the withholding reason. `PersonalPatternPair` stores the eligible paired days for the scatter plots. Withheld estimates explicitly replace old values; corrected or deleted source records clear former pairs. Scatter plots show recorded pairs even before enough history exists for an estimate.
+
+Saved HR coverage outside the current recomputation window is retained alongside historical strain. To analyze longer stored history immediately, run:
+
+```bash
+docker compose exec compute-metrics python compute_metrics.py --hr-days 100
+```
+
+This only uses records already in InfluxDB. If fewer eligible records exist, the table shows **Building history** with the current paired-day and week counts.
+
 ## Vital watch
 
 The watch compares recent resting HR, HRV, respiration, and skin-temperature deviation with personal baselines. Recent means the current and previous calendar day. The baseline uses 28 calendar days ending three days before the score date.
@@ -86,10 +133,11 @@ The current Python implementation is an adaptation, not a matching implementatio
 | Area | Inspected NOOP source | This dashboard |
 |---|---|---|
 | Recovery | HRV weight 0.55 plus an optional 0.05 skin-temperature term. | Earlier four-input weights, with HRV at 0.60 and no skin-temperature recovery term. |
-| Sleep input | The recovery API now takes a composite Rest score; older input was raw efficiency. | Duration divided by your configured sleep target. This changes the input's meaning. |
+| Sleep input | The recovery API now takes a composite Rest score; older input was raw efficiency. | Recovery uses duration divided by your configured target. The separate sleep breakdown shows efficiency, estimated stages, and circular schedule variability. |
 | Baselines | Production EWMA baseline and absolute-deviation spread; a trailing mean/SD helper also exists. | Trailing mean and sample SD, with a minimum spread. |
 | Strain | 0–100 output; duration inferred from the first two samples; dense and sparse sample gates. | 0–21 output; bounded interval integration and a 60-minute recorded-time gate. |
 | Sleep balance | Last 14 usable observations. | Last 14 calendar days, with missing nights excluded. |
+| Personal patterns | Pearson/OLS with approximate p-values and flexible lag comparisons. | Four fixed comparisons, recent-baseline adjustment, coverage and variation gates, and approximate weekly-bootstrap ranges. |
 | Vital watch | Journal-based confounder suppression and a caller-supplied trusted-baseline flag. | No journal; each eligible signal needs its own established baseline. Unknown is explicit. |
 
 These choices are documented local behavior. Tests verify that behavior; they do not establish clinical validity or equivalence to NOOP.

@@ -586,6 +586,7 @@ def record_google_sleep(start_date_str, end_date_str):
     for session in sessions:
         is_main = session["in_bed"] == main_in_bed[session["date"]]
         stage_minutes = _record_google_sleep_stages(session, is_main)
+        detailed_stages = any(stage in stage_minutes for stage in ("LIGHT", "DEEP", "REM"))
         minutes_light = int(round(stage_minutes.get("LIGHT", 0) + stage_minutes.get("ASLEEP", 0)))
         minutes_deep = int(round(stage_minutes.get("DEEP", 0)))
         minutes_rem = int(round(stage_minutes.get("REM", 0)))
@@ -604,8 +605,9 @@ def record_google_sleep(start_date_str, end_date_str):
                 "minutesInBed": session["in_bed"],
                 "minutesAwake": minutes_awake,
                 "minutesLight": minutes_light,
-                "minutesREM": minutes_rem,
-                "minutesDeep": minutes_deep,
+                "minutesREM": minutes_rem if detailed_stages else None,
+                "minutesDeep": minutes_deep if detailed_stages else None,
+                "hasDetailedStages": detailed_stages,
             },
         })
         collected_records.append({
@@ -1301,10 +1303,12 @@ def get_daily_data_limit_100d(start_date_str, end_date_str):
                 minutesLight= record['levels']['summary']['light']['minutes']
                 minutesREM = record['levels']['summary']['rem']['minutes']
                 minutesDeep = record['levels']['summary']['deep']['minutes']
+                detailed_stages = True
             except:
                 minutesLight= record['levels']['summary']['asleep']['minutes']
                 minutesREM = record['levels']['summary']['restless']['minutes']
                 minutesDeep = 0
+                detailed_stages = False
 
             collected_records.append({
                     "measurement":  "Sleep Summary",
@@ -1321,8 +1325,9 @@ def get_daily_data_limit_100d(start_date_str, end_date_str):
                         'minutesInBed': record['timeInBed'],
                         'minutesAwake': record['minutesAwake'],
                         'minutesLight': minutesLight,
-                        'minutesREM': minutesREM,
-                        'minutesDeep': minutesDeep
+                        'minutesREM': minutesREM if detailed_stages else None,
+                        'minutesDeep': minutesDeep if detailed_stages else None,
+                        'hasDetailedStages': detailed_stages
                     }
                 })
             

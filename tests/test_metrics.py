@@ -67,16 +67,16 @@ class CalendarAndInputTests(unittest.TestCase):
             self.assertEqual(metrics.daily('RestingHR', 'value'), {'2026-03-02': 60})
 
     def test_sleep_is_assigned_to_wake_date_across_dst(self):
-        rows = [{'values': [['2026-03-28T22:00:00Z', 420, 480]]}]
+        rows = [{'columns': ['time', 'minutesAsleep', 'minutesInBed'], 'values': [['2026-03-28T22:00:00Z', 420, 480]]}]
         with patch.object(metrics, 'LOCAL_TZ', 'Europe/Madrid'), patch.object(metrics, 'query', return_value=rows):
-            asleep, windows = metrics.sleep_by_day()
-        self.assertEqual(asleep, {'2026-03-29': 420})
-        self.assertEqual(windows['2026-03-29'], (23, 8))
+            nights = metrics.sleep_by_day()
+        self.assertEqual(nights['2026-03-29'].asleep_min, 420)
+        self.assertEqual((nights['2026-03-29'].bedtime_h, nights['2026-03-29'].wake_h), (23, 8))
 
     def test_invalid_sleep_is_unknown(self):
-        rows = [{'values': [['2026-03-01T22:00:00Z', 600, 400]]}]
+        rows = [{'columns': ['time', 'minutesAsleep', 'minutesInBed'], 'values': [['2026-03-01T22:00:00Z', 600, 400]]}]
         with patch.object(metrics, 'query', return_value=rows):
-            self.assertEqual(metrics.sleep_by_day(), ({}, {}))
+            self.assertEqual(metrics.sleep_by_day(), {})
 
     def test_device_names_are_escaped_in_queries(self):
         with patch.object(metrics, 'DEVICE', "Joan's tracker"):
@@ -111,6 +111,31 @@ class CalendarAndInputTests(unittest.TestCase):
         score = metrics.recovery(1, None, None, None, (10000, 1, 30), None, None, True)
         self.assertGreaterEqual(score, 0)
         self.assertLessEqual(score, 100)
+
+
+class SleepStageAvailabilityTests(unittest.TestCase):
+    def test_nonstaged_source_does_not_expose_stale_deep_and_rem(self):
+        rows = [{'columns': ['time', 'minutesAsleep', 'minutesInBed', 'minutesDeep', 'minutesREM', 'hasDetailedStages'],
+                 'values': [['2026-03-01T22:00:00Z', 420, 480, 60, 90, False]]}]
+        with patch.object(metrics, 'query', return_value=rows):
+            night = next(iter(metrics.sleep_by_day().values()))
+        self.assertIsNone(night.deep_min)
+        self.assertIsNone(night.rem_min)
+
+    def test_legacy_all_zero_stages_are_unknown(self):
+        rows = [{'columns': ['time', 'minutesAsleep', 'minutesInBed', 'minutesDeep', 'minutesREM'],
+                 'values': [['2026-03-01T22:00:00Z', 420, 480, 0, 0]]}]
+        with patch.object(metrics, 'query', return_value=rows):
+            night = next(iter(metrics.sleep_by_day().values()))
+        self.assertIsNone(night.deep_min)
+
+    def test_known_zero_stage_is_preserved(self):
+        rows = [{'columns': ['time', 'minutesAsleep', 'minutesInBed', 'minutesDeep', 'minutesREM', 'hasDetailedStages'],
+                 'values': [['2026-03-01T22:00:00Z', 420, 480, 0, 90, True]]}]
+        with patch.object(metrics, 'query', return_value=rows):
+            night = next(iter(metrics.sleep_by_day().values()))
+        self.assertEqual(night.deep_min, 0)
+        self.assertEqual(night.rem_min, 90)
 
 
 if __name__ == '__main__':
