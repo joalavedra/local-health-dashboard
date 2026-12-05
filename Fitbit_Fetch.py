@@ -1,5 +1,6 @@
 # %%
 import base64, requests, schedule, time, json, pytz, logging, os, sys
+from google_health_records import instant, physiology_record, workout_record
 from requests.exceptions import ConnectionError
 from datetime import datetime, timedelta, timezone
 # for influxdb 1.x
@@ -140,7 +141,7 @@ def request_google_data_points_list(data_type, params=None, suppress_http_error_
             page_params["pageToken"] = page_token
         response = request_data_from_fitbit(endpoint, params=page_params, suppress_http_error_log=suppress_http_error_log)
         if not isinstance(response, dict):
-            return response if not aggregated else {"dataPoints": aggregated}
+            raise RuntimeError("Google data-point list ended without a complete response")
         aggregated.extend(response.get("dataPoints", []))
         page_token = response.get("nextPageToken")
         if not page_token:
@@ -293,7 +294,9 @@ def parse_google_datapoint_timestamp(data_point, data_type=None):
         if isinstance(candidate, str):
             normalized = candidate.replace("Z", "+00:00")
             try:
-                dt = datetime.fromisoformat(normalized)
+                dt = instant(candidate)
+                if dt is None:
+                    dt = datetime.fromisoformat(normalized)
                 if dt.tzinfo is None:
                     dt = LOCAL_TIMEZONE.localize(dt)
                 return dt.astimezone(pytz.utc).isoformat()
@@ -310,7 +313,7 @@ def parse_google_datapoint_timestamp(data_point, data_type=None):
 
 def get_google_datapoints_for_date(data_type, date_str, page_size=10000):
     start_dt_local = LOCAL_TIMEZONE.localize(datetime.strptime(date_str, "%Y-%m-%d"))
-    end_dt_local = start_dt_local + timedelta(days=1)
+    end_dt_local = LOCAL_TIMEZONE.localize(datetime.strptime(date_str, "%Y-%m-%d") + timedelta(days=1))
     start_iso = start_dt_local.astimezone(pytz.utc).isoformat().replace("+00:00", "Z")
     end_iso = end_dt_local.astimezone(pytz.utc).isoformat().replace("+00:00", "Z")
 
@@ -323,7 +326,7 @@ def get_google_datapoints_for_date(data_type, date_str, page_size=10000):
             f'{filter_data_type}.interval.start_time >= "{start_iso}" AND {filter_data_type}.interval.start_time < "{end_iso}"',
             f'{filter_data_type}.interval.civil_start_time >= "{date_str}T00:00:00" AND {filter_data_type}.interval.civil_start_time < "{next_date_str}T00:00:00"',
         ]
-    elif data_type in ["heart-rate", "oxygen-saturation", "weight"]:
+    elif data_type in ["heart-rate", "oxygen-saturation", "weight", "heart-rate-variability", "respiratory-rate-sleep-summary"]:
         filters_to_try = [
             f'{filter_data_type}.sample_time.physical_time >= "{start_iso}" AND {filter_data_type}.sample_time.physical_time < "{end_iso}"',
         ]
@@ -358,10 +361,12 @@ def get_google_datapoints_for_date(data_type, date_str, page_size=10000):
     for data_point in points:
         ts = parse_google_datapoint_timestamp(data_point, data_type)
         if not ts:
+            if data_type == "exercise":
+                raise RuntimeError("Exercise list contains an undated record; date coverage is unknown")
             continue
 
         data_point_date = get_google_datapoint_date_string(data_point, data_type)
-        if used_server_filter:
+        if used_server_filter and data_type not in {"exercise", "sleep"}:
             filtered.append((data_point, ts))
             continue
 
@@ -391,7 +396,45 @@ GOOGLE_SLEEP_STAGE_LEVEL = {"AWAKE": 3, "WAKE": 3, "REM": 2, "RESTLESS": 2, "LIG
 
 
 def _google_iso_to_utc(time_str):
-    return datetime.fromisoformat(time_str.replace("Z", "+00:00")).astimezone(pytz.utc)
+    parsed = instant(time_str)
+    if parsed is None:
+        raise ValueError("Invalid Google interval timestamp")
+    return parsed
+
+
+def record_google_overnight(start_date_str, end_date_str):
+    for data_type in ("heart-rate-variability", "respiratory-rate-sleep-summary"):
+        try:
+            points = get_google_datapoints_for_date_range(data_type, start_date_str, end_date_str)
+        except (requests.exceptions.RequestException, RuntimeError) as err:
+            logging.error("Google %s fetch failed: %s", data_type, str(err))
+            continue
+        records = [physiology_record(point, DEVICENAME) for point, _ in points]
+        collected_records.extend(record for record in records if record is not None)
+        logging.info("Recorded %s: %s points", data_type, sum(record is not None for record in records))
+
+
+def record_google_workouts(start_date_str, end_date_str):
+    current = datetime.strptime(start_date_str, "%Y-%m-%d")
+    end = datetime.strptime(end_date_str, "%Y-%m-%d")
+    while current <= end:
+        day = current.strftime("%Y-%m-%d")
+        try:
+            points = get_google_datapoints_for_date("exercise", day, page_size=100)
+            batch = time.time()
+            records = [workout_record(point, DEVICENAME) for point, _ in points]
+            for record in records:
+                if record is not None:
+                    record["fields"]["batch_s"] = batch
+                    collected_records.append(record)
+            complete = all(record is not None for record in records) and day < datetime.now(LOCAL_TIMEZONE).strftime("%Y-%m-%d")
+            collected_records.append({"measurement": "ExerciseSync", "time": LOCAL_TIMEZONE.localize(current).isoformat(),
+                                      "tags": {"Device": DEVICENAME},
+                                      "fields": {"complete": int(complete), "batch_s": batch}})
+            logging.info("Recorded workouts for %s: %s sessions; closed-day coverage %s", day, len(records), complete)
+        except (requests.exceptions.RequestException, RuntimeError) as err:
+            logging.error("Google exercise fetch failed for %s: %s", day, str(err))
+        current += timedelta(days=1)
 
 
 def record_google_daily_hrv(start_date_str, end_date_str):
@@ -584,7 +627,9 @@ def record_google_sleep(start_date_str, end_date_str):
         main_in_bed[session["date"]] = max(session["in_bed"], main_in_bed.get(session["date"], 0))
 
     for session in sessions:
-        is_main = session["in_bed"] == main_in_bed[session["date"]]
+        is_main = session["payload"].get("metadata", {}).get("mainSleep")
+        if is_main is None:
+            is_main = not session["payload"].get("metadata", {}).get("nap", False) and session["in_bed"] == main_in_bed[session["date"]]
         stage_minutes = _record_google_sleep_stages(session, is_main)
         detailed_stages = any(stage in stage_minutes for stage in ("LIGHT", "DEEP", "REM"))
         minutes_light = int(round(stage_minutes.get("LIGHT", 0) + stage_minutes.get("ASLEEP", 0)))
@@ -599,6 +644,7 @@ def record_google_sleep(start_date_str, end_date_str):
             "tags": {"Device": DEVICENAME, "isMainSleep": is_main},
             "fields": {
                 "efficiency": efficiency,
+                "end_s": session["end"].timestamp(),
                 "minutesAfterWakeup": 0,
                 "minutesAsleep": minutes_asleep,
                 "minutesToFallAsleep": 0,
@@ -1161,6 +1207,7 @@ def get_intraday_data_limit_1d(date_str, measurement_list):
 def get_daily_data_limit_30d(start_date_str, end_date_str):
     if HEALTH_API_PROVIDER == "google":
         record_google_daily_hrv(start_date_str, end_date_str)
+        record_google_overnight(start_date_str, end_date_str)
         record_google_breathing_rate(start_date_str, end_date_str)
         record_google_spo2_intraday(start_date_str, end_date_str)
         record_google_weight(start_date_str, end_date_str)
@@ -1597,52 +1644,9 @@ def get_tcx_data(tcx_url, ActivityID):
                     })
 
 # Fetches latest activities from record ( upto last 50 )
-def fetch_latest_activities(end_date_str):
+def fetch_latest_activities(end_date_str, start_date_str=None):
     if HEALTH_API_PROVIDER == "google":
-        try:
-            points = get_google_datapoints_for_date("exercise", end_date_str, page_size=25)
-        except requests.exceptions.HTTPError as err:
-            logging.error("Google exercise fetch failed for %s: %s", end_date_str, str(err))
-            points = []
-
-        inserted_count = 0
-        for data_point, ts in points:
-            exercise_payload = data_point.get("exercise", {})
-            fields = {}
-            metrics_summary = exercise_payload.get("metricsSummary", {}) if isinstance(exercise_payload, dict) else {}
-
-            active_duration_seconds = convert_google_duration_to_seconds(exercise_payload.get("activeDuration"))
-            if active_duration_seconds is not None:
-                fields["ActiveDuration"] = int(active_duration_seconds)
-                fields["duration"] = int(active_duration_seconds)
-
-            average_hr = extract_first_numeric(metrics_summary.get("averageHeartRateBeatsPerMinute"))
-            if average_hr is not None:
-                fields["AverageHeartRate"] = int(average_hr)
-
-            calories_kcal = extract_first_numeric(metrics_summary.get("caloriesKcal"))
-            if calories_kcal is not None:
-                fields["calories"] = int(calories_kcal)
-
-            steps_count = extract_first_numeric(metrics_summary.get("steps"))
-            if steps_count is not None:
-                fields["steps"] = int(steps_count)
-
-            distance_value = extract_first_numeric(metrics_summary.get("distanceMeters"))
-            if distance_value is not None:
-                fields["distance"] = float(distance_value)
-
-            extracted_activity_name = exercise_payload.get("displayName") or exercise_payload.get("exerciseType") or "Unknown-Activity"
-            collected_records.append({
-                "measurement": "Activity Records",
-                "time": ts,
-                "tags": {
-                    "ActivityName": extracted_activity_name
-                },
-                "fields": fields
-            })
-            inserted_count += 1
-        logging.info("Fetched recent exercises for date %s (Google mode): %s points", end_date_str, inserted_count)
+        record_google_workouts(start_date_str or end_date_str, end_date_str)
         return
 
     next_end_date_str = (datetime.strptime(end_date_str, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
@@ -1707,7 +1711,7 @@ if AUTO_DATE_RANGE:
     get_daily_data_limit_365d(start_date_str, end_date_str) # 8 queries
     get_daily_data_limit_none(start_date_str, end_date_str) # 1 query
     get_battery_level() # 1 query
-    fetch_latest_activities(end_date_str) # 1 query
+    fetch_latest_activities(end_date_str, start_date_str)
     write_points_to_influxdb(collected_records)
     collected_records = []
 else:
@@ -1735,7 +1739,7 @@ else:
         write_points_to_influxdb(collected_records)
         collected_records = []
 
-    fetch_latest_activities(date_list[-1])
+    fetch_latest_activities(date_list[-1], date_list[0])
     write_points_to_influxdb(collected_records)
     do_bulk_update(get_daily_data_limit_none, date_list[0], date_list[-1])
     for date_range in yield_dates_with_gap(date_list, 360):
@@ -1774,7 +1778,7 @@ def process_sync_request():
     start_str = (end - timedelta(days=days)).strftime("%Y-%m-%d")
     end_str = end.strftime("%Y-%m-%d")
     logging.info("Sync request from setup page: fetching %s to %s", start_str, end_str)
-    fetch_latest_activities(end_str)
+    fetch_latest_activities(end_str, start_str)
     get_daily_data_limit_none(start_str, end_str)
     get_daily_data_limit_365d(start_str, end_str)
     get_daily_data_limit_100d(start_str, end_str)
@@ -1796,7 +1800,7 @@ if SCHEDULE_AUTO_UPDATE:
     schedule.every(4).hours.do(lambda : get_daily_data_limit_100d(start_date_str, end_date_str))
     schedule.every(6).hours.do( lambda : get_daily_data_limit_365d(start_date_str, end_date_str))
     schedule.every(6).hours.do(lambda : get_daily_data_limit_none(start_date_str, end_date_str))
-    schedule.every(1).hours.do( lambda : fetch_latest_activities(end_date_str))
+    schedule.every(1).hours.do( lambda : fetch_latest_activities(end_date_str, start_date_str))
 
     while True:
         schedule.run_pending()

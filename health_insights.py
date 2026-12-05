@@ -31,6 +31,8 @@ class SleepNight:
     wake_h: float
     deep_min: float | None
     rem_min: float | None
+    start_s: float | None = None
+    end_s: float | None = None
 
 
 @dataclass(frozen=True)

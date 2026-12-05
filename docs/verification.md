@@ -45,3 +45,24 @@ short recomputations preserve older coverage and clear obsolete pattern estimate
 The dashboard checks cover device and model filters, missing-value cards, the unknown vital-watch state, unique panel IDs, panel overlap, and the pattern/sleep queries. GitHub Actions runs the suite against InfluxDB 1.11 on Python 3.10.
 
 These checks establish software behavior. They do not establish clinical validity or forecast accuracy.
+
+
+## Check the compact dashboard in a browser
+
+Use a disposable InfluxDB on port 18086 and Grafana on port 13000. Point the disposable Grafana datasource at that InfluxDB. Provision `provisioning/dashboards/health-stats.json` and enable anonymous access in this test instance.
+
+Seed synthetic data:
+
+```bash
+python3 tests/seed_dashboard.py
+```
+
+Run the browser check with Playwright available on `NODE_PATH`:
+
+```bash
+NODE_PATH=/path/to/playwright/node_modules node tests/check_dashboard.cjs
+```
+
+The check verifies the measured HRV plot, breathing stage values, a known workout association, collapsed detail access, and an empty-history state. Screenshots in `/tmp/health-overnight-demo.png` and `/tmp/health-workouts-demo.png` contain synthetic values only. Do not run these browser checks against the personal dashboard.
+
+The overnight integration test also removes a source sleep and replaces a workout import. It verifies that the trace clears, the summary becomes unavailable, and deleted workouts stop contributing. Adapter checks cover fractional RFC3339 timestamps, canonical sport IDs, duration and distance units, missing stages, and separate RMSSD and SDNN fields.

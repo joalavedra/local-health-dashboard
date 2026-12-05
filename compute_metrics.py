@@ -38,7 +38,10 @@ from statistics import median
 from zoneinfo import ZoneInfo
 
 from health_insights import SleepNight
+from google_health_records import instant
 from insight_series import insight_points
+from physiology_insights import Workout
+from physiology_series import physiology_points
 
 INFLUX = os.environ.get("INFLUX_URL") or "http://localhost:8086"
 DB = "FitbitHealthStats"
@@ -47,7 +50,8 @@ METRIC_MODEL = "2"
 DERIVED_MEASUREMENTS = {"Recovery", "Strain", "IllnessScore", "VitalBand", "SleepDebt",
                         "FitnessAge", "RecoveryForecast", "Vitality", "Circadian",
                         "RecoveryDriver", "VitalityDriver", "Insight", "MetricQuality", "DailyStatus",
-                        "SleepBreakdown", "SleepRead", "PersonalPattern", "PersonalPatternPair"}
+                        "SleepBreakdown", "SleepRead", "PersonalPattern", "PersonalPatternPair",
+                        "OvernightSummary", "OvernightRead", "OvernightTrace", "WorkoutPattern", "WorkoutRead"}
 
 # Recovery weights / logistic (recovery.py)
 W_HRV, W_RHR, W_RESP, W_SLEEP = 0.60, 0.20, 0.05, 0.15
@@ -144,7 +148,10 @@ def query(q: str) -> list[dict]:
 
 
 def local_time(ts: str) -> datetime:
-    return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(ZoneInfo(LOCAL_TZ))
+    parsed = instant(ts)
+    if parsed is None:
+        raise ValueError("Invalid RFC3339 timestamp from InfluxDB")
+    return parsed.astimezone(ZoneInfo(LOCAL_TZ))
 
 
 def calendar_days(day: str, count: int, *, exclude_today: bool = False) -> list[str]:
@@ -170,7 +177,7 @@ def daily(measurement: str, field: str) -> dict[str, float]:
 
 def sleep_by_day() -> dict[str, SleepNight]:
     """One validated main sleep per local wake date, preserving unknown stages."""
-    rows = query(read_query("Sleep Summary", '"minutesAsleep", "minutesInBed", "minutesDeep", "minutesREM", "hasDetailedStages"',
+    rows = query(read_query("Sleep Summary", '"minutesAsleep", "minutesInBed", "minutesDeep", "minutesREM", "hasDetailedStages", "end_s"',
                             "\"isMainSleep\" = 'True'", "ORDER BY time ASC"))
     sessions: dict[str, SleepNight] = {}
     for series in rows:
@@ -193,12 +200,43 @@ def sleep_by_day() -> dict[str, SleepNight]:
             if detailed is False or (detailed is None and deep == 0 and rem == 0):
                 deep = rem = None
             start = local_time(values["time"])
-            end = datetime.fromtimestamp(start.timestamp() + inbed * 60, ZoneInfo(LOCAL_TZ))
+            end_s = values.get("end_s") or start.timestamp() + inbed * 60
+            if not start.timestamp() < end_s <= start.timestamp() + 86400:
+                continue
+            end = datetime.fromtimestamp(end_s, ZoneInfo(LOCAL_TZ))
             day = end.date().isoformat()
             if day not in sessions or inbed > sessions[day].inbed_min:
                 sessions[day] = SleepNight(asleep, inbed, start.hour + start.minute / 60,
-                                           end.hour + end.minute / 60, deep, rem)
+                                           end.hour + end.minute / 60, deep, rem, start.timestamp(), end.timestamp())
     return sessions
+
+
+def records(measurement: str, fields: str, suffix="") -> list[dict]:
+    rows = query(read_query(measurement, fields, "time > now() - 120d", suffix))
+    return [{**series.get("tags", {}), **dict(zip(series["columns"], row))}
+            for series in rows for row in series["values"]]
+
+
+def physiology_inputs():
+    samples = [(local_time(r["time"]).timestamp(), float(r["rmssd_ms"]))
+               for r in records("HRV Samples", '"rmssd_ms"') if r.get("rmssd_ms") is not None]
+    breathing = [(local_time(r["time"]).timestamp(), {k: v for k, v in r.items()
+                  if k not in {"time"} and isinstance(v, (int, float)) and math.isfinite(v) and v != -999})
+                 for r in records("Sleep Breathing", '*') if r.get("full_brpm", -1) > 0]
+    syncs = {local_time(r["time"]).date().isoformat(): r
+             for r in records("ExerciseSync", '"complete", "batch_s"')}
+    synced = {d for d, r in syncs.items() if r.get("complete") == 1}
+    workouts = []
+    for r in records("Workouts", '"end_s", "batch_s"', 'GROUP BY "sport", "workout_id"'):
+        start = local_time(r["time"])
+        day = start.date().isoformat()
+        # A re-fetch replaces the set, including deletions/corrections from Google.
+        if (r.get("end_s") is not None and r.get("batch_s") == syncs.get(day, {}).get("batch_s")
+                and r.get("sport") and r.get("workout_id")):
+            workouts.append(Workout(r["workout_id"], r["sport"], start,
+                                    datetime.fromtimestamp(r["end_s"], ZoneInfo(LOCAL_TZ))))
+    previous_sports = {r["sport"] for r in records("WorkoutPattern", '"estimated"', 'GROUP BY "sport"')}
+    return samples, breathing, workouts, synced, previous_sports
 
 
 def hr_by_day(days_back: int) -> dict[str, list[tuple[int, int]]]:
@@ -760,6 +798,14 @@ def main(hr_days_back: int = 21) -> None:
     lines.extend(insight_points(days=days or [today], nights=nights, hrv=hrv, rhr=rhr,
                                 strains=strain_by_day, hr_coverage=hr_coverage,
                                 need_min=SLEEP_NEED_MIN, timezone_name=LOCAL_TZ, tags=f"Device={dev}"))
+    samples, breathing, workouts, synced, previous_sports = physiology_inputs()
+    # This trace is a replaceable snapshot of today's main sleep. Raw samples and
+    # daily summaries retain history; a corrected/missing night must clear the plot.
+    query(f'DELETE FROM "OvernightTrace" WHERE "Device" = \'{influx_literal(DEVICE)}\' AND "model" = \'{METRIC_MODEL}\'')
+    lines.extend(physiology_points(nights=nights, samples=samples, breathing=breathing,
+                                  workouts=workouts, synced=synced, hrv=hrv, rhr=rhr,
+                                  hr_coverage=hr_coverage, as_of=today, timezone_name=LOCAL_TZ,
+                                  tags=f"Device={dev}", known_sports=previous_sports))
     if lines:
         write_points(lines)
     print(f"Wrote {len(lines)} points for {len(summary)} days.")
